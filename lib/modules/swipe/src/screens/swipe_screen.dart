@@ -274,29 +274,91 @@ class _SwipeScreenState extends State<SwipeScreen> {
         ),
       );
     } else {
-      body = CardSwiper(
-        key: ValueKey('deck-$_deckVersion-${_bookmarks.length}'),
-        controller: widget.controller,
-        cardsCount: _bookmarks.length,
-        isLoop: false,
-        allowedSwipeDirection: const AllowedSwipeDirection.symmetric(
-          horizontal: true,
-        ),
-        onEnd: () => setState(() => _deckExhausted = true),
-        onUndo: (_, _, _) {
-          if (_deckExhausted) setState(() => _deckExhausted = false);
-          return true;
-        },
-        onSwipe: (previousIndex, currentIndex, direction) {
-          if (direction == CardSwiperDirection.right) {
-            if (previousIndex >= 0 && previousIndex < _bookmarks.length) {
-              _openInGoogleMaps(_bookmarks[previousIndex]);
-            }
-          }
-          return true;
-        },
-        cardBuilder: (_, index, _, _) =>
-            CardContainer(bookmark: _bookmarks[index]),
+      final colors = Theme.of(context).colorScheme;
+      body = Column(
+        children: [
+          Expanded(
+            child: CardSwiper(
+              key: ValueKey('deck-$_deckVersion-${_bookmarks.length}'),
+              controller: widget.controller,
+              cardsCount: _bookmarks.length,
+              isLoop: false,
+              allowedSwipeDirection: const AllowedSwipeDirection.symmetric(
+                horizontal: true,
+              ),
+              onEnd: () => setState(() => _deckExhausted = true),
+              onUndo: (_, _, _) {
+                if (_deckExhausted) setState(() => _deckExhausted = false);
+                return true;
+              },
+              onSwipe: (previousIndex, currentIndex, direction) {
+                if (direction == CardSwiperDirection.right) {
+                  if (previousIndex >= 0 && previousIndex < _bookmarks.length) {
+                    _openInGoogleMaps(_bookmarks[previousIndex]);
+                  }
+                }
+                return true;
+              },
+              cardBuilder: (_, index, percentThresholdX, _) => CardContainer(
+                bookmark: _bookmarks[index],
+                swipeProgress: (percentThresholdX / 100).clamp(-1.0, 1.0),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: () =>
+                      widget.controller?.swipe(CardSwiperDirection.left),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: colors.errorContainer,
+                    foregroundColor: colors.onErrorContainer,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 22,
+                      vertical: 14,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                  ),
+                  icon: const Icon(Icons.close_rounded),
+                  label: const Text('Skip'),
+                ),
+                const SizedBox(width: 12),
+                IconButton.filledTonal(
+                  tooltip: 'Undo',
+                  onPressed: () => widget.controller?.undo(),
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(52, 52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                  ),
+                  icon: const Icon(Icons.replay_rounded),
+                ),
+                const SizedBox(width: 12),
+                FilledButton.icon(
+                  onPressed: () =>
+                      widget.controller?.swipe(CardSwiperDirection.right),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 14,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                  ),
+                  icon: const Icon(Icons.directions_rounded),
+                  label: const Text("Let's Go"),
+                ),
+              ],
+            ),
+          ),
+        ],
       );
     }
 
