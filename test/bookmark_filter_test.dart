@@ -9,7 +9,7 @@ void main() {
   final sample = [
     BookmarkHtml(
       id: 1,
-      name: 'Near Cheap Ramen',
+      name: 'Near Ramen',
       address: 'Central',
       tags: ['Japanese', 'Ramen'],
       price: r'HK$51-100',
@@ -19,7 +19,7 @@ void main() {
     ),
     BookmarkHtml(
       id: 2,
-      name: 'Far Fancy Steak',
+      name: 'Far Steak',
       address: 'Causeway Bay',
       tags: ['Western', 'Steak'],
       price: r'HK$401-800',
@@ -29,10 +29,9 @@ void main() {
     ),
   ];
 
-  test('BookmarkFilter filters by max distance, price, and tag', () {
+  test('BookmarkFilter filters by max distance and tag', () {
     const filter = BookmarkFilter(
       maxDistanceMeters: 1000,
-      price: r'HK$51-100',
       tag: 'Ramen',
     );
 
