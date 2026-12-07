@@ -1,4 +1,3 @@
-import 'package:flavor_flick/modules/history/src/screens/history_screen.dart';
 import 'package:flavor_flick/modules/settings/src/screens/settings_screen.dart';
 import 'package:flavor_flick/modules/swipe/src/screens/swipe_screen.dart';
 import 'package:flutter/material.dart';
@@ -54,7 +53,6 @@ class _HomeScreenState extends State<HomeScreen> {
       searchType: _searchType,
       controller: _cardController,
     ),
-    const HistoryScreen(),
     SettingsScreen(
       onBookmarksSynced: _onBookmarksSynced,
       onSearchTypeChanged: _updateSearchType,
@@ -95,14 +93,6 @@ class _HomeScreenState extends State<HomeScreen> {
           NavigationDestination(
             icon: Icon(
               _selectedIndex == 1
-                  ? Icons.history_rounded
-                  : Icons.history_outlined,
-            ),
-            label: 'History',
-          ),
-          NavigationDestination(
-            icon: Icon(
-              _selectedIndex == 2
                   ? Icons.settings_rounded
                   : Icons.settings_outlined,
             ),
