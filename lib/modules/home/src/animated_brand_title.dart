@@ -1,8 +1,7 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
-/// Stylized Material 3 wordmark that animates on launch and on pull-to-refresh.
+/// Stylized Material 3 wordmark that reveals itself smoothly from left to right
+/// on launch and pull-to-refresh.
 class AnimatedBrandTitle extends StatefulWidget {
   const AnimatedBrandTitle({super.key, this.pulseTrigger = 0});
 
@@ -15,35 +14,19 @@ class AnimatedBrandTitle extends StatefulWidget {
 class _AnimatedBrandTitleState extends State<AnimatedBrandTitle>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  late final Animation<double> _fade;
-  late final Animation<Offset> _flavorSlide;
-  late final Animation<double> _flickAngle;
-  late final Animation<double> _flickScale;
+  late final Animation<double> _reveal;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 600),
+      duration: const Duration(milliseconds: 800),
     );
-
-    _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
-    _flavorSlide = Tween<Offset>(
-      begin: const Offset(0, 0.25),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
-
-    _flickAngle = TweenSequence<double>([
-      TweenSequenceItem(tween: Tween(begin: -0.14, end: 0.08), weight: 55),
-      TweenSequenceItem(tween: Tween(begin: 0.08, end: 0.0), weight: 45),
-    ]).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
-
-    _flickScale = TweenSequence<double>([
-      TweenSequenceItem(tween: Tween(begin: 0.85, end: 1.08), weight: 55),
-      TweenSequenceItem(tween: Tween(begin: 1.08, end: 1.0), weight: 45),
-    ]).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
-
+    _reveal = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeInOutCubic,
+    );
     _controller.forward();
   }
 
@@ -69,31 +52,40 @@ class _AnimatedBrandTitleState extends State<AnimatedBrandTitle>
       letterSpacing: -0.6,
     );
 
-    return FadeTransition(
-      opacity: _fade,
-      child: SlideTransition(
-        position: _flavorSlide,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Flavor',
-              style: baseStyle?.copyWith(color: theme.colorScheme.onSurface),
-            ),
-            AnimatedBuilder(
-              animation: _controller,
-              builder: (_, child) => Transform.rotate(
-                angle: _flickAngle.value * math.pi,
-                child: Transform.scale(scale: _flickScale.value, child: child),
-              ),
-              child: Text(
-                'Flick',
-                style: baseStyle?.copyWith(color: const Color(0xFFFF5E4D)),
-              ),
-            ),
-          ],
+    final wordmark = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Flavor',
+          style: baseStyle?.copyWith(color: theme.colorScheme.onSurface),
         ),
-      ),
+        Text(
+          'Flick',
+          style: baseStyle?.copyWith(color: const Color(0xFFFF5E4D)),
+        ),
+      ],
+    );
+
+    return AnimatedBuilder(
+      animation: _reveal,
+      builder: (_, child) {
+        final t = _reveal.value;
+        // Soft-edged left-to-right mask so the wordmark writes itself smoothly.
+        final lead = (t * 1.25).clamp(0.0, 1.25);
+        final feather = (lead - 0.22).clamp(0.0, 1.0);
+
+        return ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (bounds) => LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            stops: [feather, lead.clamp(0.0, 1.0)],
+            colors: const [Colors.white, Colors.transparent],
+          ).createShader(bounds),
+          child: child,
+        );
+      },
+      child: wordmark,
     );
   }
 }
