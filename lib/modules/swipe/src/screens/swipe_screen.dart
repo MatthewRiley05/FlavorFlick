@@ -1,7 +1,9 @@
 // lib/screens/swipe_screen.dart
+import 'package:flavor_flick/models/bookmark_filter.dart';
 import 'package:flavor_flick/models/bookmark_model.dart';
 import 'package:flavor_flick/modules/auth/openrice_login_screen.dart';
 import 'package:flavor_flick/services/bookmark_cache.dart';
+import 'package:flavor_flick/services/haptics.dart';
 import 'package:flavor_flick/services/location_service.dart';
 import 'package:flavor_flick/services/routes_service.dart';
 import 'package:flavor_flick/modules/swipe/src/card_container.dart';
@@ -15,11 +17,15 @@ class SwipeScreen extends StatefulWidget {
   const SwipeScreen({
     super.key,
     required this.searchType,
+    this.filter = const BookmarkFilter(),
     this.controller,
+    this.onRefreshTriggered,
   });
 
   final String searchType;
+  final BookmarkFilter filter;
   final CardSwiperController? controller;
+  final VoidCallback? onRefreshTriggered;
 
   @override
   State<SwipeScreen> createState() => _SwipeScreenState();
@@ -27,6 +33,11 @@ class SwipeScreen extends StatefulWidget {
 
 class _SwipeScreenState extends State<SwipeScreen> {
   bool _isLoading = true;
+  bool _deckExhausted = false;
+  bool _wasPastThreshold = false;
+  int _currentIndex = 0;
+  int _deckVersion = 0;
+  List<BookmarkHtml> _allBookmarks = [];
   List<BookmarkHtml> _bookmarks = [];
   final _userLocation = LocationService();
   late final RoutesService _routes;
@@ -42,6 +53,24 @@ class _SwipeScreenState extends State<SwipeScreen> {
     }
     _routes = RoutesService(apiKey);
     _initAndFetch();
+  }
+
+  @override
+  void didUpdateWidget(covariant SwipeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.filter != widget.filter) {
+      _applyFilter();
+    }
+  }
+
+  void _applyFilter() {
+    setState(() {
+      _bookmarks = widget.filter.apply(_allBookmarks);
+      _deckExhausted = false;
+      _wasPastThreshold = false;
+      _currentIndex = 0;
+      _deckVersion++;
+    });
   }
 
   Future<void> _initAndFetch() async {
@@ -99,9 +128,30 @@ class _SwipeScreenState extends State<SwipeScreen> {
 
     if (!mounted) return;
     setState(() {
-      _bookmarks = bookmarks;
+      _allBookmarks = bookmarks;
+      _bookmarks = widget.filter.apply(bookmarks);
       _isLoading = false;
     });
+  }
+
+  Future<void> _refreshDistancesAndReset() async {
+    AppHaptics.impact();
+    widget.onRefreshTriggered?.call();
+    final cached = BookmarkCache.load();
+    if (cached.isEmpty) return;
+
+    for (final b in cached) {
+      b.distance = null;
+    }
+
+    setState(() {
+      _deckExhausted = false;
+      _wasPastThreshold = false;
+      _currentIndex = 0;
+      _deckVersion++;
+    });
+
+    await _populateDistancesAndShow(cached, persistDistances: true);
   }
 
   Future<void> _openOpenRiceLogin() async {
@@ -152,46 +202,255 @@ class _SwipeScreenState extends State<SwipeScreen> {
     Widget body;
 
     if (_isLoading) {
-      body = const CircularProgressIndicator();
+      body = const Center(child: CircularProgressIndicator());
+    } else if (_allBookmarks.isEmpty) {
+      body = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Connect your OpenRice account to load your saved restaurants.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _openOpenRiceLogin,
+                icon: const Icon(Icons.login_rounded),
+                label: const Text('Connect OpenRice'),
+              ),
+            ],
+          ),
+        ),
+      );
     } else if (_bookmarks.isEmpty) {
-      body = Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Connect your OpenRice account to load your saved restaurants.',
-              textAlign: TextAlign.center,
+      final colors = Theme.of(context).colorScheme;
+      final textTheme = Theme.of(context).textTheme;
+      body = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Card(
+            elevation: 0,
+            color: colors.surfaceContainerLow,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+              side: BorderSide(
+                color: colors.outlineVariant.withValues(alpha: 0.5),
+              ),
             ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _openOpenRiceLogin,
-              icon: const Icon(Icons.login_rounded),
-              label: const Text('Connect OpenRice'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: colors.secondaryContainer,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Icon(
+                      Icons.no_meals_rounded,
+                      size: 32,
+                      color: colors.onSecondaryContainer,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'No restaurants found',
+                    style: textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Try loosening your distance or cuisine filter in the top-left, or pull down to refresh.',
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
             ),
-          ],
+          ),
+        ),
+      );
+    } else if (_deckExhausted) {
+      final colors = Theme.of(context).colorScheme;
+      final textTheme = Theme.of(context).textTheme;
+      body = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Card(
+            elevation: 0,
+            color: colors.surfaceContainerLow,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+              side: BorderSide(
+                color: colors.outlineVariant.withValues(alpha: 0.5),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: colors.primaryContainer,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Icon(
+                      Icons.restaurant_menu_rounded,
+                      size: 32,
+                      color: colors.onPrimaryContainer,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'All caught up!',
+                    style: textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Pull down to refresh your location and reset the deck.',
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       );
     } else {
-      body = CardSwiper(
-        controller: widget.controller,
-        cardsCount: _bookmarks.length,
-        isLoop: false,
-        onSwipe: (previousIndex, currentIndex, direction) {
-          if (direction == CardSwiperDirection.right) {
-            if (previousIndex >= 0 && previousIndex < _bookmarks.length) {
-              _openInGoogleMaps(_bookmarks[previousIndex]);
-            }
-          }
-          return true;
-        },
-        cardBuilder: (_, index, __, ___) =>
-            CardContainer(bookmark: _bookmarks[index]),
+      final colors = Theme.of(context).colorScheme;
+      final textTheme = Theme.of(context).textTheme;
+      final displayIndex = _currentIndex.clamp(0, _bookmarks.length - 1) + 1;
+
+      body = Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 2),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: colors.outlineVariant.withValues(alpha: 0.4),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.layers_rounded,
+                    size: 15,
+                    color: colors.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '$displayIndex / ${_bookmarks.length}',
+                    style: textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                  if (widget.filter.isActive) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      '· Filtered',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colors.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            child: CardSwiper(
+              key: ValueKey('deck-$_deckVersion-${_bookmarks.length}'),
+              controller: widget.controller,
+              cardsCount: _bookmarks.length,
+              numberOfCardsDisplayed: _bookmarks.length < 2 ? 1 : 2,
+              isLoop: false,
+              allowedSwipeDirection: const AllowedSwipeDirection.symmetric(
+                horizontal: true,
+              ),
+              onEnd: () => setState(() => _deckExhausted = true),
+              onUndo: (_, currentIndex, _) {
+                AppHaptics.undo();
+                _wasPastThreshold = false;
+                setState(() {
+                  _deckExhausted = false;
+                  _currentIndex = currentIndex;
+                });
+                return true;
+              },
+              onSwipe: (previousIndex, currentIndex, direction) {
+                _wasPastThreshold = false;
+                if (direction == CardSwiperDirection.right) {
+                  AppHaptics.confirm();
+                  if (previousIndex >= 0 && previousIndex < _bookmarks.length) {
+                    _openInGoogleMaps(_bookmarks[previousIndex]);
+                  }
+                } else {
+                  AppHaptics.skip();
+                }
+                if (currentIndex != null) {
+                  setState(() => _currentIndex = currentIndex);
+                }
+                return true;
+              },
+              cardBuilder: (_, index, percentThresholdX, _) {
+                if (index == _currentIndex) {
+                  final absPct = percentThresholdX.abs();
+                  if (!_wasPastThreshold && absPct >= 45) {
+                    _wasPastThreshold = true;
+                    AppHaptics.tick();
+                  } else if (_wasPastThreshold && absPct < 35) {
+                    _wasPastThreshold = false;
+                    AppHaptics.tick();
+                  }
+                }
+                return CardContainer(
+                  bookmark: _bookmarks[index],
+                  swipeProgress: (percentThresholdX / 100).clamp(-1.0, 1.0),
+                );
+              },
+            ),
+          ),
+        ],
       );
     }
 
     return Scaffold(
-      body: SafeArea(child: Center(child: body)),
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) => RefreshIndicator(
+            onRefresh: _refreshDistancesAndReset,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: SizedBox(height: constraints.maxHeight, child: body),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
