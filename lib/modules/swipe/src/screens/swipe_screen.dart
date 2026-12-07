@@ -27,6 +27,8 @@ class SwipeScreen extends StatefulWidget {
 
 class _SwipeScreenState extends State<SwipeScreen> {
   bool _isLoading = true;
+  bool _deckExhausted = false;
+  int _deckVersion = 0;
   List<BookmarkHtml> _bookmarks = [];
   final _userLocation = LocationService();
   late final RoutesService _routes;
@@ -104,6 +106,22 @@ class _SwipeScreenState extends State<SwipeScreen> {
     });
   }
 
+  Future<void> _refreshDistancesAndReset() async {
+    final cached = BookmarkCache.load();
+    if (cached.isEmpty) return;
+
+    for (final b in cached) {
+      b.distance = null;
+    }
+
+    setState(() {
+      _deckExhausted = false;
+      _deckVersion++;
+    });
+
+    await _populateDistancesAndShow(cached, persistDistances: true);
+  }
+
   Future<void> _openOpenRiceLogin() async {
     final imported = await Navigator.of(context).push<List<BookmarkHtml>>(
       MaterialPageRoute(builder: (_) => const OpenRiceLoginScreen()),
@@ -152,31 +170,72 @@ class _SwipeScreenState extends State<SwipeScreen> {
     Widget body;
 
     if (_isLoading) {
-      body = const CircularProgressIndicator();
+      body = const Center(child: CircularProgressIndicator());
     } else if (_bookmarks.isEmpty) {
-      body = Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Connect your OpenRice account to load your saved restaurants.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _openOpenRiceLogin,
-              icon: const Icon(Icons.login_rounded),
-              label: const Text('Connect OpenRice'),
-            ),
-          ],
+      body = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Connect your OpenRice account to load your saved restaurants.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _openOpenRiceLogin,
+                icon: const Icon(Icons.login_rounded),
+                label: const Text('Connect OpenRice'),
+              ),
+            ],
+          ),
+        ),
+      );
+    } else if (_deckExhausted) {
+      body = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.restaurant_menu_rounded,
+                size: 48,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'You\'ve swiped through all places',
+                style: Theme.of(context).textTheme.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Pull down to refresh your location and reset the deck.',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
         ),
       );
     } else {
       body = CardSwiper(
+        key: ValueKey('deck-$_deckVersion-${_bookmarks.length}'),
         controller: widget.controller,
         cardsCount: _bookmarks.length,
         isLoop: false,
+        allowedSwipeDirection: const AllowedSwipeDirection.symmetric(
+          horizontal: true,
+        ),
+        onEnd: () => setState(() => _deckExhausted = true),
+        onUndo: (_, _, _) {
+          if (_deckExhausted) setState(() => _deckExhausted = false);
+          return true;
+        },
         onSwipe: (previousIndex, currentIndex, direction) {
           if (direction == CardSwiperDirection.right) {
             if (previousIndex >= 0 && previousIndex < _bookmarks.length) {
@@ -185,13 +244,23 @@ class _SwipeScreenState extends State<SwipeScreen> {
           }
           return true;
         },
-        cardBuilder: (_, index, __, ___) =>
+        cardBuilder: (_, index, _, _) =>
             CardContainer(bookmark: _bookmarks[index]),
       );
     }
 
     return Scaffold(
-      body: SafeArea(child: Center(child: body)),
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) => RefreshIndicator(
+            onRefresh: _refreshDistancesAndReset,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: SizedBox(height: constraints.maxHeight, child: body),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
