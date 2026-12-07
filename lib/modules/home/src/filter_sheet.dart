@@ -1,5 +1,6 @@
 import 'package:flavor_flick/models/bookmark_filter.dart';
 import 'package:flavor_flick/services/bookmark_cache.dart';
+import 'package:flavor_flick/services/haptics.dart';
 import 'package:flutter/material.dart';
 
 Future<BookmarkFilter?> showBookmarkFilterSheet(
@@ -92,6 +93,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                 .toList(),
             selected: {_maxDistanceMeters},
             onSelectionChanged: (selection) {
+              AppHaptics.tick();
               setState(() => _maxDistanceMeters = selection.first);
             },
           ),
@@ -113,8 +115,10 @@ class _FilterSheetState extends State<_FilterSheet> {
                     child: FilterChip(
                       label: Text(t),
                       selected: _tag == t,
-                      onSelected: (selected) =>
-                          setState(() => _tag = selected ? t : null),
+                      onSelected: (selected) {
+                        AppHaptics.tick();
+                        setState(() => _tag = selected ? t : null);
+                      },
                     ),
                   );
                 }).toList(),
@@ -126,11 +130,15 @@ class _FilterSheetState extends State<_FilterSheet> {
             contentPadding: EdgeInsets.zero,
             title: const Text('Shuffle order'),
             value: _shuffle,
-            onChanged: (v) => setState(() => _shuffle = v),
+            onChanged: (v) {
+              AppHaptics.tick();
+              setState(() => _shuffle = v);
+            },
           ),
           const SizedBox(height: 12),
           FilledButton(
             onPressed: () {
+              AppHaptics.impact();
               Navigator.of(context).pop(
                 BookmarkFilter(
                   maxDistanceMeters: _maxDistanceMeters,
