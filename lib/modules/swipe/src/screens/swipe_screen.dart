@@ -214,151 +214,142 @@ class _SwipeScreenState extends State<SwipeScreen> {
         ),
       );
     } else if (_bookmarks.isEmpty) {
+      final colors = Theme.of(context).colorScheme;
+      final textTheme = Theme.of(context).textTheme;
       body = Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.filter_list_off_rounded,
-                size: 48,
-                color: Theme.of(context).colorScheme.primary,
+          child: Card(
+            elevation: 0,
+            color: colors.surfaceContainerLow,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+              side: BorderSide(
+                color: colors.outlineVariant.withValues(alpha: 0.5),
               ),
-              const SizedBox(height: 12),
-              Text(
-                'No restaurants match your filters',
-                style: Theme.of(context).textTheme.titleMedium,
-                textAlign: TextAlign.center,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: colors.secondaryContainer,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Icon(
+                      Icons.no_meals_rounded,
+                      size: 32,
+                      color: colors.onSecondaryContainer,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'No restaurants found',
+                    style: textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Try loosening your distance or cuisine filter in the top-left, or pull down to refresh.',
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Tap the filter button in the top-left to adjust or clear filters.',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ],
+            ),
           ),
         ),
       );
     } else if (_deckExhausted) {
+      final colors = Theme.of(context).colorScheme;
+      final textTheme = Theme.of(context).textTheme;
       body = Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.restaurant_menu_rounded,
-                size: 48,
-                color: Theme.of(context).colorScheme.primary,
+          child: Card(
+            elevation: 0,
+            color: colors.surfaceContainerLow,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+              side: BorderSide(
+                color: colors.outlineVariant.withValues(alpha: 0.5),
               ),
-              const SizedBox(height: 12),
-              Text(
-                'You\'ve swiped through all places',
-                style: Theme.of(context).textTheme.titleMedium,
-                textAlign: TextAlign.center,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: colors.primaryContainer,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Icon(
+                      Icons.restaurant_menu_rounded,
+                      size: 32,
+                      color: colors.onPrimaryContainer,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'All caught up!',
+                    style: textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Pull down to refresh your location and reset the deck.',
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Pull down to refresh your location and reset the deck.',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ],
+            ),
           ),
         ),
       );
     } else {
-      final colors = Theme.of(context).colorScheme;
-      body = Column(
-        children: [
-          Expanded(
-            child: CardSwiper(
-              key: ValueKey('deck-$_deckVersion-${_bookmarks.length}'),
-              controller: widget.controller,
-              cardsCount: _bookmarks.length,
-              isLoop: false,
-              allowedSwipeDirection: const AllowedSwipeDirection.symmetric(
-                horizontal: true,
-              ),
-              onEnd: () => setState(() => _deckExhausted = true),
-              onUndo: (_, _, _) {
-                if (_deckExhausted) setState(() => _deckExhausted = false);
-                return true;
-              },
-              onSwipe: (previousIndex, currentIndex, direction) {
-                if (direction == CardSwiperDirection.right) {
-                  if (previousIndex >= 0 && previousIndex < _bookmarks.length) {
-                    _openInGoogleMaps(_bookmarks[previousIndex]);
-                  }
-                }
-                return true;
-              },
-              cardBuilder: (_, index, percentThresholdX, _) => CardContainer(
-                bookmark: _bookmarks[index],
-                swipeProgress: (percentThresholdX / 100).clamp(-1.0, 1.0),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                FilledButton.tonalIcon(
-                  onPressed: () =>
-                      widget.controller?.swipe(CardSwiperDirection.left),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colors.errorContainer,
-                    foregroundColor: colors.onErrorContainer,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 22,
-                      vertical: 14,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                  ),
-                  icon: const Icon(Icons.close_rounded),
-                  label: const Text('Skip'),
-                ),
-                const SizedBox(width: 12),
-                IconButton.filledTonal(
-                  tooltip: 'Undo',
-                  onPressed: () => widget.controller?.undo(),
-                  style: IconButton.styleFrom(
-                    minimumSize: const Size(52, 52),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                  ),
-                  icon: const Icon(Icons.replay_rounded),
-                ),
-                const SizedBox(width: 12),
-                FilledButton.icon(
-                  onPressed: () =>
-                      widget.controller?.swipe(CardSwiperDirection.right),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 14,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                  ),
-                  icon: const Icon(Icons.directions_rounded),
-                  label: const Text("Let's Go"),
-                ),
-              ],
-            ),
-          ),
-        ],
+      body = CardSwiper(
+        key: ValueKey('deck-$_deckVersion-${_bookmarks.length}'),
+        controller: widget.controller,
+        cardsCount: _bookmarks.length,
+        numberOfCardsDisplayed: _bookmarks.length < 2 ? 1 : 2,
+        isLoop: false,
+        allowedSwipeDirection: const AllowedSwipeDirection.symmetric(
+          horizontal: true,
+        ),
+        onEnd: () => setState(() => _deckExhausted = true),
+        onUndo: (_, _, _) {
+          if (_deckExhausted) setState(() => _deckExhausted = false);
+          return true;
+        },
+        onSwipe: (previousIndex, currentIndex, direction) {
+          if (direction == CardSwiperDirection.right) {
+            if (previousIndex >= 0 && previousIndex < _bookmarks.length) {
+              _openInGoogleMaps(_bookmarks[previousIndex]);
+            }
+          }
+          return true;
+        },
+        cardBuilder: (_, index, percentThresholdX, _) => CardContainer(
+          bookmark: _bookmarks[index],
+          swipeProgress: (percentThresholdX / 100).clamp(-1.0, 1.0),
+        ),
       );
     }
 
