@@ -3,8 +3,6 @@ import 'dart:convert';
 
 import 'package:flavor_flick/services/bookmark_cache.dart';
 import 'package:flavor_flick/services/openrice_parser.dart';
-import 'package:flavor_flick/services/pref_keys.dart';
-import 'package:flavor_flick/services/prefs_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -36,7 +34,6 @@ class _OpenRiceLoginScreenState extends State<OpenRiceLoginScreen> {
   bool _isImporting = false;
   bool _isDesktopMode = false;
   bool _showGoogleAuthWarning = false;
-  String _currentUrl = OpenRiceLoginScreen.savedListUrl;
 
   @override
   void initState() {
@@ -54,14 +51,12 @@ class _OpenRiceLoginScreenState extends State<OpenRiceLoginScreen> {
             if (!mounted) return;
             final isGoogleAuth = url.contains('accounts.google.com');
             setState(() {
-              _currentUrl = url;
               _detectedCount = 0;
               _showGoogleAuthWarning = isGoogleAuth;
             });
           },
-          onPageFinished: (url) {
+          onPageFinished: (_) {
             if (!mounted) return;
-            setState(() => _currentUrl = url);
             _probeBookmarkCount();
           },
         ),
@@ -118,7 +113,6 @@ class _OpenRiceLoginScreenState extends State<OpenRiceLoginScreen> {
       }
 
       await BookmarkCache.save(parsed);
-      await PrefService.instance.setString(PrefKey.bookmarkLink, _currentUrl);
 
       if (!mounted) return;
       Navigator.of(context).pop(parsed);

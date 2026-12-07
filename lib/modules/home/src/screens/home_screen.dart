@@ -14,7 +14,6 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
   int _syncVersion = 0;
-  String bookmarkLink = "";
   String _searchType = "Directions";
   late final CardSwiperController _cardController;
 
@@ -36,9 +35,8 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  void _updateBookmarkLink(String newLink) {
+  void _onBookmarksSynced() {
     setState(() {
-      bookmarkLink = newLink;
       _syncVersion++;
       _selectedIndex = 0;
     });
@@ -52,14 +50,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   List<Widget> get _screens => [
     SwipeScreen(
-      key: ValueKey('$bookmarkLink-$_searchType-$_syncVersion'),
+      key: ValueKey('$_searchType-$_syncVersion'),
       searchType: _searchType,
-      bookmarkLink: bookmarkLink,
       controller: _cardController,
     ),
     const HistoryScreen(),
     SettingsScreen(
-      onBookmarkSubmitted: _updateBookmarkLink,
+      onBookmarksSynced: _onBookmarksSynced,
       onSearchTypeChanged: _updateSearchType,
     ),
   ];

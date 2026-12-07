@@ -2,11 +2,7 @@
 import 'package:flavor_flick/models/bookmark_model.dart';
 import 'package:flavor_flick/modules/auth/openrice_login_screen.dart';
 import 'package:flavor_flick/services/bookmark_cache.dart';
-import 'package:flavor_flick/services/html_fetcher.dart';
 import 'package:flavor_flick/services/location_service.dart';
-import 'package:flavor_flick/services/openrice_parser.dart';
-import 'package:flavor_flick/services/pref_keys.dart';
-import 'package:flavor_flick/services/prefs_helper.dart';
 import 'package:flavor_flick/services/routes_service.dart';
 import 'package:flavor_flick/modules/swipe/src/card_container.dart';
 import 'package:flutter/foundation.dart';
@@ -18,12 +14,10 @@ import 'package:url_launcher/url_launcher.dart';
 class SwipeScreen extends StatefulWidget {
   const SwipeScreen({
     super.key,
-    required this.bookmarkLink,
     required this.searchType,
     this.controller,
   });
 
-  final String bookmarkLink;
   final String searchType;
   final CardSwiperController? controller;
 
@@ -33,7 +27,6 @@ class SwipeScreen extends StatefulWidget {
 
 class _SwipeScreenState extends State<SwipeScreen> {
   bool _isLoading = true;
-  String _activeLink = '';
   List<BookmarkHtml> _bookmarks = [];
   final _userLocation = LocationService();
   late final RoutesService _routes;
@@ -52,37 +45,14 @@ class _SwipeScreenState extends State<SwipeScreen> {
   }
 
   Future<void> _initAndFetch() async {
-    final saved = PrefService.instance.getString(PrefKey.bookmarkLink) ?? '';
-    _activeLink = widget.bookmarkLink.isNotEmpty ? widget.bookmarkLink : saved;
-
     final cached = BookmarkCache.load();
     if (cached.isNotEmpty) {
       await _populateDistancesAndShow(cached, persistDistances: true);
       return;
     }
 
-    if (_activeLink.isEmpty) {
-      setState(() {
-        _isLoading = false;
-      });
-      return;
-    }
-
-    await _fetchData(_activeLink);
-  }
-
-  Future<void> _fetchData(String url) async {
-    try {
-      final raw = await fetchBookmarksHtml(url);
-      debugPrint('Raw HTML length: ${raw.length}');
-
-      final parsed = parseBookmarks(raw);
-      debugPrint('Parsed bookmarks count: ${parsed.length}');
-
-      await _populateDistancesAndShow(parsed);
-    } catch (e, st) {
-      debugPrint('Bookmark load failed: $e\n$st');
-      if (mounted) setState(() => _isLoading = false);
+    if (mounted) {
+      setState(() => _isLoading = false);
     }
   }
 
@@ -140,9 +110,6 @@ class _SwipeScreenState extends State<SwipeScreen> {
     );
     if (imported != null && imported.isNotEmpty && mounted) {
       setState(() => _isLoading = true);
-      _activeLink =
-          PrefService.instance.getString(PrefKey.bookmarkLink) ??
-          OpenRiceLoginScreen.savedListUrl;
       await _populateDistancesAndShow(imported, persistDistances: true);
     }
   }
@@ -192,10 +159,8 @@ class _SwipeScreenState extends State<SwipeScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              _activeLink.isEmpty
-                  ? 'Connect your OpenRice account to load your saved restaurants.'
-                  : 'No bookmarks loaded yet.',
+            const Text(
+              'Connect your OpenRice account to load your saved restaurants.',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
