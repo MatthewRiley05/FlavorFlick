@@ -6,10 +6,10 @@ import 'package:flutter/material.dart';
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
     super.key,
-    required this.onBookmarkSubmitted,
+    required this.onBookmarksSynced,
     required this.onSearchTypeChanged,
   });
-  final ValueChanged<String> onBookmarkSubmitted;
+  final VoidCallback onBookmarksSynced;
   final ValueChanged<String> onSearchTypeChanged;
 
   @override
@@ -19,7 +19,7 @@ class SettingsScreen extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 16),
         child: Column(
           children: [
-            BookmarkSettings(onBookmarkSubmitted: onBookmarkSubmitted),
+            BookmarkSettings(onBookmarksSynced: onBookmarksSynced),
             AppearanceSettings(),
             MapSettings(onSearchTypeChanged: onSearchTypeChanged),
           ],

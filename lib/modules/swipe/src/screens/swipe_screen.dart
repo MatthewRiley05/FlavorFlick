@@ -1,10 +1,8 @@
 // lib/screens/swipe_screen.dart
 import 'package:flavor_flick/models/bookmark_model.dart';
-import 'package:flavor_flick/services/html_fetcher.dart';
+import 'package:flavor_flick/modules/auth/openrice_login_screen.dart';
+import 'package:flavor_flick/services/bookmark_cache.dart';
 import 'package:flavor_flick/services/location_service.dart';
-import 'package:flavor_flick/services/openrice_parser.dart';
-import 'package:flavor_flick/services/pref_keys.dart';
-import 'package:flavor_flick/services/prefs_helper.dart';
 import 'package:flavor_flick/services/routes_service.dart';
 import 'package:flavor_flick/modules/swipe/src/card_container.dart';
 import 'package:flutter/foundation.dart';
@@ -16,12 +14,10 @@ import 'package:url_launcher/url_launcher.dart';
 class SwipeScreen extends StatefulWidget {
   const SwipeScreen({
     super.key,
-    required this.bookmarkLink,
     required this.searchType,
     this.controller,
   });
 
-  final String bookmarkLink;
   final String searchType;
   final CardSwiperController? controller;
 
@@ -31,7 +27,6 @@ class SwipeScreen extends StatefulWidget {
 
 class _SwipeScreenState extends State<SwipeScreen> {
   bool _isLoading = true;
-  String _activeLink = '';
   List<BookmarkHtml> _bookmarks = [];
   final _userLocation = LocationService();
   late final RoutesService _routes;
@@ -50,33 +45,28 @@ class _SwipeScreenState extends State<SwipeScreen> {
   }
 
   Future<void> _initAndFetch() async {
-    final saved = PrefService.instance.getString(PrefKey.bookmarkLink) ?? '';
-
-    _activeLink = widget.bookmarkLink.isNotEmpty ? widget.bookmarkLink : saved;
-
-    if (_activeLink.isEmpty) {
-      setState(() {
-        _isLoading = false;
-      });
+    final cached = BookmarkCache.load();
+    if (cached.isNotEmpty) {
+      await _populateDistancesAndShow(cached, persistDistances: true);
       return;
     }
 
-    await _fetchData(_activeLink);
+    if (mounted) {
+      setState(() => _isLoading = false);
+    }
   }
 
-  Future<void> _fetchData(String url) async {
-    try {
-      final raw = await fetchBookmarksHtml(url);
-      debugPrint('Raw HTML length: ${raw.length}');
-
-      final parsed = parseBookmarks(raw);
-      debugPrint('Parsed bookmarks count: ${parsed.length}');
-
+  Future<void> _populateDistancesAndShow(
+    List<BookmarkHtml> bookmarks, {
+    bool persistDistances = false,
+  }) async {
+    final needsDistance = bookmarks.where((b) => b.distance == null).toList();
+    if (needsDistance.isNotEmpty) {
       final pos = await _userLocation.current();
       if (pos != null) {
         const int batchSize = 5;
-        for (int i = 0; i < parsed.length; i += batchSize) {
-          final batch = parsed.skip(i).take(batchSize).toList();
+        for (int i = 0; i < needsDistance.length; i += batchSize) {
+          final batch = needsDistance.skip(i).take(batchSize).toList();
           await Future.wait(
             batch.map((b) async {
               try {
@@ -93,23 +83,34 @@ class _SwipeScreenState extends State<SwipeScreen> {
             }),
           );
         }
+        if (persistDistances) {
+          await BookmarkCache.save(bookmarks);
+        }
       }
+    }
 
-      parsed.sort((a, b) {
-        if (a.distance == null && b.distance == null) return 0;
-        if (a.distance == null) return 1;
-        if (b.distance == null) return -1;
+    bookmarks.sort((a, b) {
+      if (a.distance == null && b.distance == null) return 0;
+      if (a.distance == null) return 1;
+      if (b.distance == null) return -1;
 
-        return a.distance!.meters.compareTo(b.distance!.meters);
-      });
+      return a.distance!.meters.compareTo(b.distance!.meters);
+    });
 
-      setState(() {
-        _bookmarks = parsed;
-        _isLoading = false;
-      });
-    } catch (e, st) {
-      debugPrint('Bookmark load failed: $e\n$st');
-      if (mounted) setState(() => _isLoading = false);
+    if (!mounted) return;
+    setState(() {
+      _bookmarks = bookmarks;
+      _isLoading = false;
+    });
+  }
+
+  Future<void> _openOpenRiceLogin() async {
+    final imported = await Navigator.of(context).push<List<BookmarkHtml>>(
+      MaterialPageRoute(builder: (_) => const OpenRiceLoginScreen()),
+    );
+    if (imported != null && imported.isNotEmpty && mounted) {
+      setState(() => _isLoading = true);
+      await _populateDistancesAndShow(imported, persistDistances: true);
     }
   }
 
@@ -152,10 +153,25 @@ class _SwipeScreenState extends State<SwipeScreen> {
 
     if (_isLoading) {
       body = const CircularProgressIndicator();
-    } else if (_activeLink.isEmpty) {
-      body = const Text('No bookmark link saved.\nAdd one in Settings.');
     } else if (_bookmarks.isEmpty) {
-      body = const Text('No cards to display');
+      body = Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Connect your OpenRice account to load your saved restaurants.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: _openOpenRiceLogin,
+              icon: const Icon(Icons.login_rounded),
+              label: const Text('Connect OpenRice'),
+            ),
+          ],
+        ),
+      );
     } else {
       body = CardSwiper(
         controller: widget.controller,
