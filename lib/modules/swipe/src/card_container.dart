@@ -77,9 +77,15 @@ class CardContainer extends StatelessWidget {
                         child: _SwipeStamp(
                           icon: Icons.directions_rounded,
                           label: "LET'S GO",
-                          background: colors.primaryContainer,
-                          foreground: colors.onPrimaryContainer,
-                          borderColor: colors.primary,
+                          background: theme.brightness == Brightness.dark
+                              ? const Color(0xFF14532D)
+                              : const Color(0xFFD1FAE5),
+                          foreground: theme.brightness == Brightness.dark
+                              ? const Color(0xFFBBF7D0)
+                              : const Color(0xFF065F46),
+                          borderColor: theme.brightness == Brightness.dark
+                              ? const Color(0xFF4ADE80)
+                              : const Color(0xFF16A34A),
                         ),
                       ),
                     ),
