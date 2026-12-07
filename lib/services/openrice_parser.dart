@@ -72,7 +72,7 @@ BookmarkHtml? _bookmarkFromListCell(Element cell) {
 
     if (link.querySelector('.location-icon') != null) {
       district = value;
-    } else if (value.startsWith(r'$')) {
+    } else if (_looksLikePrice(value)) {
       price = value;
     } else {
       tags.addAll(
@@ -81,14 +81,20 @@ BookmarkHtml? _bookmarkFromListCell(Element cell) {
     }
   }
 
+  // Fallback for mobile cards where price/tags may sit in plain spans.
+  if (price.isEmpty) {
+    for (final el in cell.querySelectorAll('.poi-list-cell-line-info span, .poi-list-cell-line-info div')) {
+      final value = _clean(el.text);
+      if (value.isNotEmpty && _looksLikePrice(value)) {
+        price = value;
+        break;
+      }
+    }
+  }
+
   final address = district.isEmpty ? street : '$street, $district';
 
-  // The card shows smile/cry review counts rather than a 0-5 score.
-  final ratingText = _clean(
-    cell.querySelector('.poi-score-row .smile .text')?.text,
-  );
-  final rating =
-      double.tryParse(ratingText.replaceAll(RegExp(r'[^\d.]'), '')) ?? 0;
+  final rating = _listCellRating(cell);
 
   return BookmarkHtml(
     id: id,
@@ -99,6 +105,33 @@ BookmarkHtml? _bookmarkFromListCell(Element cell) {
     rating: rating,
     imageUrl: _listCellImage(cell),
   );
+}
+
+bool _looksLikePrice(String value) =>
+    value.contains(r'$') ||
+    RegExp(r'^(below|above)\s', caseSensitive: false).hasMatch(value);
+
+double _listCellRating(Element cell) {
+  const selectors = [
+    '.poi-score-row .smile .text',
+    '.poi-score-row .smile',
+    '.poi-list-cell-score',
+    '.poi-score',
+    '.score-wrapper',
+    '[class*="smile"] .text',
+    '[class*="rating"]',
+  ];
+
+  for (final sel in selectors) {
+    final text = _clean(cell.querySelector(sel)?.text);
+    if (text.isEmpty) continue;
+    final match = RegExp(r'\d+(?:\.\d+)?').firstMatch(text);
+    if (match != null) {
+      final parsed = double.tryParse(match.group(0)!);
+      if (parsed != null && parsed > 0) return parsed;
+    }
+  }
+  return 0;
 }
 
 int? _listCellPoiId(Element cell) {

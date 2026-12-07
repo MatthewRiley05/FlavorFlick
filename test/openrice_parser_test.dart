@@ -18,7 +18,7 @@ void main() {
             <div class="poi-list-cell-line-info">
               <span class="poi-list-cell-line-info-link"><i class="location-icon"></i>Central</span>
               <span class="poi-list-cell-line-info-link">Hong Kong Style / Noodles</span>
-              <span class="poi-list-cell-line-info-link">\$51-100</span>
+              <span class="poi-list-cell-line-info-link">HK\$51-100</span>
             </div>
           </div>
           <div class="poi-score-row"><div class="smile"><span class="text">128</span></div></div>
@@ -34,7 +34,7 @@ void main() {
     expect(item.name, 'Sample Noodle');
     expect(item.address, "100 Queen's Road, Central");
     expect(item.tags, ['Hong Kong Style', 'Noodles']);
-    expect(item.price, r'$51-100');
+    expect(item.price, r'HK$51-100');
     expect(item.rating, 128);
     expect(item.imageUrl, 'https://static.openrice.com/sample.jpg');
   });
