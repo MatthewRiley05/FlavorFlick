@@ -1,3 +1,5 @@
+import 'package:flavor_flick/models/bookmark_filter.dart';
+import 'package:flavor_flick/modules/home/src/filter_sheet.dart';
 import 'package:flavor_flick/modules/settings/src/screens/settings_screen.dart';
 import 'package:flavor_flick/modules/swipe/src/screens/swipe_screen.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +16,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
   int _syncVersion = 0;
   String _searchType = "Directions";
+  BookmarkFilter _filter = const BookmarkFilter();
   late final CardSwiperController _cardController;
 
   @override
@@ -47,10 +50,18 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  Future<void> _openFilterSheet() async {
+    final next = await showBookmarkFilterSheet(context, current: _filter);
+    if (next != null && mounted) {
+      setState(() => _filter = next);
+    }
+  }
+
   List<Widget> get _screens => [
     SwipeScreen(
       key: ValueKey('$_searchType-$_syncVersion'),
       searchType: _searchType,
+      filter: _filter,
       controller: _cardController,
     ),
     SettingsScreen(
@@ -63,23 +74,28 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: _selectedIndex == 0
+            ? IconButton(
+                tooltip: 'Filter',
+                onPressed: _openFilterSheet,
+                icon: Badge(
+                  isLabelVisible: _filter.isActive,
+                  child: const Icon(Icons.tune_rounded),
+                ),
+              )
+            : null,
         title: const Image(
           image: AssetImage("assets/icon/FlavorFlick.png"),
           height: 32,
         ),
         centerTitle: true,
         actions: [
-          if (_selectedIndex == 0) ...{
+          if (_selectedIndex == 0)
             IconButton(
-              icon: const Icon(Icons.replay),
+              icon: const Icon(Icons.replay_rounded),
               tooltip: 'Undo',
-              onPressed: () {
-                if (_selectedIndex == 0) {
-                  _cardController.undo();
-                }
-              },
+              onPressed: _cardController.undo,
             ),
-          },
         ],
       ),
       bottomNavigationBar: NavigationBar(

@@ -1,4 +1,5 @@
 // lib/screens/swipe_screen.dart
+import 'package:flavor_flick/models/bookmark_filter.dart';
 import 'package:flavor_flick/models/bookmark_model.dart';
 import 'package:flavor_flick/modules/auth/openrice_login_screen.dart';
 import 'package:flavor_flick/services/bookmark_cache.dart';
@@ -15,10 +16,12 @@ class SwipeScreen extends StatefulWidget {
   const SwipeScreen({
     super.key,
     required this.searchType,
+    this.filter = const BookmarkFilter(),
     this.controller,
   });
 
   final String searchType;
+  final BookmarkFilter filter;
   final CardSwiperController? controller;
 
   @override
@@ -29,6 +32,7 @@ class _SwipeScreenState extends State<SwipeScreen> {
   bool _isLoading = true;
   bool _deckExhausted = false;
   int _deckVersion = 0;
+  List<BookmarkHtml> _allBookmarks = [];
   List<BookmarkHtml> _bookmarks = [];
   final _userLocation = LocationService();
   late final RoutesService _routes;
@@ -44,6 +48,22 @@ class _SwipeScreenState extends State<SwipeScreen> {
     }
     _routes = RoutesService(apiKey);
     _initAndFetch();
+  }
+
+  @override
+  void didUpdateWidget(covariant SwipeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.filter != widget.filter) {
+      _applyFilter();
+    }
+  }
+
+  void _applyFilter() {
+    setState(() {
+      _bookmarks = widget.filter.apply(_allBookmarks);
+      _deckExhausted = false;
+      _deckVersion++;
+    });
   }
 
   Future<void> _initAndFetch() async {
@@ -101,7 +121,8 @@ class _SwipeScreenState extends State<SwipeScreen> {
 
     if (!mounted) return;
     setState(() {
-      _bookmarks = bookmarks;
+      _allBookmarks = bookmarks;
+      _bookmarks = widget.filter.apply(bookmarks);
       _isLoading = false;
     });
   }
@@ -171,7 +192,7 @@ class _SwipeScreenState extends State<SwipeScreen> {
 
     if (_isLoading) {
       body = const Center(child: CircularProgressIndicator());
-    } else if (_bookmarks.isEmpty) {
+    } else if (_allBookmarks.isEmpty) {
       body = Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -187,6 +208,36 @@ class _SwipeScreenState extends State<SwipeScreen> {
                 onPressed: _openOpenRiceLogin,
                 icon: const Icon(Icons.login_rounded),
                 label: const Text('Connect OpenRice'),
+              ),
+            ],
+          ),
+        ),
+      );
+    } else if (_bookmarks.isEmpty) {
+      body = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.filter_list_off_rounded,
+                size: 48,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'No restaurants match your filters',
+                style: Theme.of(context).textTheme.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Tap the filter button in the top-left to adjust or clear filters.',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
               ),
             ],
           ),
