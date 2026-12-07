@@ -38,4 +38,27 @@ void main() {
     expect(item.rating, 128);
     expect(item.imageUrl, 'https://static.openrice.com/sample.jpg');
   });
+
+  test('parseBookmarks omits leading comma when street address is empty', () {
+    const html = '''
+    <html><body>
+      <div class="poi-list-cell">
+        <a href="/en/hongkong/r-district-only-r11111/">
+          <div class="poi-list-cell-mobile-right-top-info-section">
+            <div class="poi-list-cell-title">
+              <span class="poi-name">District Only Cafe</span>
+            </div>
+            <div class="poi-list-cell-line-info">
+              <span class="poi-list-cell-line-info-link"><i class="location-icon"></i>Causeway Bay</span>
+            </div>
+          </div>
+        </a>
+      </div>
+    </body></html>
+    ''';
+
+    final results = parseBookmarks(html);
+    expect(results, hasLength(1));
+    expect(results.first.address, 'Causeway Bay');
+  });
 }

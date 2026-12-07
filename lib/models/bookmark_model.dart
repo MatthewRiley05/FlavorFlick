@@ -35,7 +35,7 @@ class BookmarkHtml {
   factory BookmarkHtml.fromJson(Map<String, dynamic> json) => BookmarkHtml(
     id: (json['id'] as num).toInt(),
     name: json['name'] as String? ?? '',
-    address: json['address'] as String? ?? '',
+    address: (json['address'] as String? ?? '').replaceFirst(RegExp(r'^,\s*'), ''),
     tags: (json['tags'] as List<dynamic>? ?? const [])
         .map((e) => e.toString())
         .toList(),

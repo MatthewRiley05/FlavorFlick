@@ -92,7 +92,7 @@ BookmarkHtml? _bookmarkFromListCell(Element cell) {
     }
   }
 
-  final address = district.isEmpty ? street : '$street, $district';
+  final address = [street, district].where((s) => s.isNotEmpty).join(', ');
 
   final rating = _listCellRating(cell);
 
@@ -187,7 +187,7 @@ BookmarkHtml _bookmarkFromPoi(Element poi) {
   ).text.replaceAll('\u00A0', ' ').trim();
   final district = _firstOrEmpty(info, '.content a.main_color2').text.trim();
 
-  final address = district.isEmpty ? street : '$street, $district';
+  final address = [street, district].where((s) => s.isNotEmpty).join(', ');
 
   final tags = info
       .querySelectorAll('.sprite-global-icon4 ~ .content a')
