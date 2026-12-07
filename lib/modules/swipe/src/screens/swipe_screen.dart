@@ -19,11 +19,13 @@ class SwipeScreen extends StatefulWidget {
     required this.searchType,
     this.filter = const BookmarkFilter(),
     this.controller,
+    this.onRefreshTriggered,
   });
 
   final String searchType;
   final BookmarkFilter filter;
   final CardSwiperController? controller;
+  final VoidCallback? onRefreshTriggered;
 
   @override
   State<SwipeScreen> createState() => _SwipeScreenState();
@@ -134,6 +136,7 @@ class _SwipeScreenState extends State<SwipeScreen> {
 
   Future<void> _refreshDistancesAndReset() async {
     AppHaptics.impact();
+    widget.onRefreshTriggered?.call();
     final cached = BookmarkCache.load();
     if (cached.isEmpty) return;
 

@@ -1,4 +1,5 @@
 import 'package:flavor_flick/models/bookmark_filter.dart';
+import 'package:flavor_flick/modules/home/src/animated_brand_title.dart';
 import 'package:flavor_flick/modules/home/src/filter_sheet.dart';
 import 'package:flavor_flick/modules/settings/src/screens/settings_screen.dart';
 import 'package:flavor_flick/modules/swipe/src/screens/swipe_screen.dart';
@@ -15,6 +16,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
   int _syncVersion = 0;
+  int _brandPulseCount = 0;
   String _searchType = "Directions";
   BookmarkFilter _filter = const BookmarkFilter();
   late final CardSwiperController _cardController;
@@ -63,6 +65,7 @@ class _HomeScreenState extends State<HomeScreen> {
       searchType: _searchType,
       filter: _filter,
       controller: _cardController,
+      onRefreshTriggered: () => setState(() => _brandPulseCount++),
     ),
     SettingsScreen(
       onBookmarksSynced: _onBookmarksSynced,
@@ -84,10 +87,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               )
             : null,
-        title: const Image(
-          image: AssetImage("assets/icon/FlavorFlick.png"),
-          height: 32,
-        ),
+        title: AnimatedBrandTitle(pulseTrigger: _brandPulseCount),
         centerTitle: true,
         actions: [
           if (_selectedIndex == 0)
