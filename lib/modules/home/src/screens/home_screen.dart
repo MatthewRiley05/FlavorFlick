@@ -72,6 +72,7 @@ class _HomeScreenState extends State<HomeScreen> {
       filter: _filter,
       controller: _cardController,
       onRefreshTriggered: () => setState(() => _brandPulseCount++),
+      onClearFilters: () => setState(() => _filter = const BookmarkFilter()),
     ),
     SettingsScreen(
       onBookmarksSynced: _onBookmarksSynced,

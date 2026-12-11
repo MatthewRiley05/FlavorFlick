@@ -29,10 +29,10 @@ void main() {
     ),
   ];
 
-  test('BookmarkFilter filters by max distance and tag', () {
+  test('BookmarkFilter filters by max distance and multi-select tags', () {
     const filter = BookmarkFilter(
       maxDistanceMeters: 1000,
-      tag: 'Ramen',
+      tags: {'Ramen', 'Sushi'},
     );
 
     final result = filter.apply(sample);

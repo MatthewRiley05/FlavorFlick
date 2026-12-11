@@ -25,12 +25,14 @@ class SwipeScreen extends StatefulWidget {
     this.filter = const BookmarkFilter(),
     this.controller,
     this.onRefreshTriggered,
+    this.onClearFilters,
   });
 
   final String searchType;
   final BookmarkFilter filter;
   final CardSwiperController? controller;
   final VoidCallback? onRefreshTriggered;
+  final VoidCallback? onClearFilters;
 
   @override
   State<SwipeScreen> createState() => _SwipeScreenState();
@@ -298,12 +300,22 @@ class _SwipeScreenState extends State<SwipeScreen> {
         ),
       );
     } else if (_bookmarks.isEmpty) {
-      body = const _StatusCard(
+      body = _StatusCard(
         icon: Icons.no_meals_rounded,
         title: 'No restaurants found',
         subtitle:
-            'Try loosening your distance or cuisine filter in the top-left, or pull down to refresh.',
+            'Try loosening your distance or cuisine filter, or pull down to refresh.',
         useSecondaryTone: true,
+        action: widget.filter.isActive && widget.onClearFilters != null
+            ? FilledButton.tonalIcon(
+                onPressed: () {
+                  AppHaptics.tick();
+                  widget.onClearFilters!();
+                },
+                icon: const Icon(Icons.filter_alt_off_rounded),
+                label: const Text('Clear Filters'),
+              )
+            : null,
       );
     } else if (_deckExhausted) {
       body = const _StatusCard(
