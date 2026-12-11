@@ -1,10 +1,15 @@
 // lib/screens/swipe_screen.dart
 import 'package:flavor_flick/models/bookmark_filter.dart';
 import 'package:flavor_flick/models/bookmark_model.dart';
+import 'package:flavor_flick/models/distance_result.dart';
 import 'package:flavor_flick/modules/auth/openrice_login_screen.dart';
+import 'package:flavor_flick/modules/settings/src/route_limit_settings.dart';
 import 'package:flavor_flick/services/bookmark_cache.dart';
+import 'package:flavor_flick/services/geo_utils.dart';
 import 'package:flavor_flick/services/haptics.dart';
 import 'package:flavor_flick/services/location_service.dart';
+import 'package:flavor_flick/services/pref_keys.dart';
+import 'package:flavor_flick/services/prefs_helper.dart';
 import 'package:flavor_flick/services/routes_service.dart';
 import 'package:flavor_flick/modules/swipe/src/card_container.dart';
 import 'package:flutter/foundation.dart';
@@ -100,9 +105,37 @@ class _SwipeScreenState extends State<SwipeScreen> {
     if (needsDistance.isNotEmpty) {
       final pos = await _userLocation.current();
       if (pos != null) {
+        // Compute instant straight-line estimates for any cached coordinates.
+        for (final b in needsDistance) {
+          if (b.hasCoordinates) {
+            final meters = haversineMeters(
+              pos.latitude,
+              pos.longitude,
+              b.lat!,
+              b.lng!,
+            );
+            b.distance = DistanceResult(meters, isEstimate: true);
+          }
+        }
+
+        final withCoords = needsDistance.where((b) => b.hasCoordinates).toList()
+          ..sort((a, b) => a.distance!.meters.compareTo(b.distance!.meters));
+        final missingCoords =
+            needsDistance.where((b) => !b.hasCoordinates).toList();
+
+        final limit =
+            PrefService.instance.getInt(PrefKey.routeLimit) ??
+            RouteLimitSettings.defaultLimit;
+        final topNearest = limit == 0
+            ? withCoords
+            : withCoords.take(limit).toList();
+
+        // Geocode any uncached restaurants once + fetch exact routes for top N.
+        final toLookup = [...missingCoords, ...topNearest];
+
         const int batchSize = 5;
-        for (int i = 0; i < needsDistance.length; i += batchSize) {
-          final batch = needsDistance.skip(i).take(batchSize).toList();
+        for (int i = 0; i < toLookup.length; i += batchSize) {
+          final batch = toLookup.skip(i).take(batchSize).toList();
           await Future.wait(
             batch.map((b) async {
               try {
@@ -110,13 +143,19 @@ class _SwipeScreenState extends State<SwipeScreen> {
                   b.name,
                   b.address,
                 ].where((s) => s.trim().isNotEmpty).join(', ');
-                final distanceResult = await _routes.distance(
+                final result = await _routes.lookup(
                   originLat: pos.latitude,
                   originLng: pos.longitude,
                   destinationAddress: destination,
+                  destinationLat: b.lat,
+                  destinationLng: b.lng,
                 );
-                b.distance = distanceResult;
-                debugPrint('Distance to ${b.name}: ${distanceResult?.pretty}');
+                if (result != null) {
+                  b.distance = result.distance;
+                  b.lat ??= result.lat;
+                  b.lng ??= result.lng;
+                }
+                debugPrint('Distance to ${b.name}: ${b.distance?.pretty}');
               } catch (e) {
                 debugPrint('Failed to get distance for ${b.name}: $e');
               }
