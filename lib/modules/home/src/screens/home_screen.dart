@@ -119,7 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   onPressed: _openFilterSheet,
                   icon: Badge(
                     isLabelVisible: _filter.isActive,
-                    child: const Icon(Icons.tune_rounded),
+                    child: const Icon(Icons.filter_alt_rounded),
                   ),
                 )
               : const SizedBox.shrink(key: ValueKey('no-filter-btn')),
