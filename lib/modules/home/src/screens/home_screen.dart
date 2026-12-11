@@ -1,5 +1,6 @@
 import 'package:flavor_flick/models/bookmark_filter.dart';
 import 'package:flavor_flick/modules/home/src/animated_brand_title.dart';
+import 'package:flavor_flick/modules/home/src/animated_nav_icon.dart';
 import 'package:flavor_flick/modules/home/src/filter_sheet.dart';
 import 'package:flavor_flick/modules/home/src/shared_axis_indexed_stack.dart';
 import 'package:flavor_flick/modules/settings/src/screens/settings_screen.dart';
@@ -142,16 +143,19 @@ class _HomeScreenState extends State<HomeScreen> {
       bottomNavigationBar: NavigationBar(
         destinations: <NavigationDestination>[
           NavigationDestination(
-            icon: Icon(
-              _selectedIndex == 0 ? Icons.home_rounded : Icons.home_outlined,
+            icon: AnimatedNavIcon(
+              selected: _selectedIndex == 0,
+              outlinedIcon: Icons.home_outlined,
+              filledIcon: Icons.home_rounded,
             ),
             label: 'Home',
           ),
           NavigationDestination(
-            icon: Icon(
-              _selectedIndex == 1
-                  ? Icons.settings_rounded
-                  : Icons.settings_outlined,
+            icon: AnimatedNavIcon(
+              selected: _selectedIndex == 1,
+              outlinedIcon: Icons.settings_outlined,
+              filledIcon: Icons.settings_rounded,
+              turnsOnSelect: 0.25,
             ),
             label: 'Settings',
           ),
