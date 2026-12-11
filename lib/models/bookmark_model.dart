@@ -9,6 +9,8 @@ class BookmarkHtml {
     required this.tags,
     required this.price,
     required this.rating,
+    this.lat,
+    this.lng,
     this.distance,
   });
 
@@ -19,7 +21,11 @@ class BookmarkHtml {
   final List<String> tags;
   final String price;
   final double rating;
+  double? lat;
+  double? lng;
   DistanceResult? distance;
+
+  bool get hasCoordinates => lat != null && lng != null;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -29,7 +35,10 @@ class BookmarkHtml {
     'price': price,
     'rating': rating,
     'imageUrl': imageUrl,
+    if (lat != null) 'lat': lat,
+    if (lng != null) 'lng': lng,
     if (distance != null) 'distanceMeters': distance!.meters,
+    if (distance != null && distance!.isEstimate) 'distanceEstimate': true,
   };
 
   factory BookmarkHtml.fromJson(Map<String, dynamic> json) => BookmarkHtml(
@@ -42,8 +51,13 @@ class BookmarkHtml {
     price: json['price'] as String? ?? '',
     rating: (json['rating'] as num?)?.toDouble() ?? 0,
     imageUrl: json['imageUrl'] as String? ?? '',
+    lat: (json['lat'] as num?)?.toDouble(),
+    lng: (json['lng'] as num?)?.toDouble(),
     distance: json['distanceMeters'] != null
-        ? DistanceResult((json['distanceMeters'] as num).toDouble())
+        ? DistanceResult(
+            (json['distanceMeters'] as num).toDouble(),
+            isEstimate: json['distanceEstimate'] as bool? ?? false,
+          )
         : null,
   );
 }

@@ -19,6 +19,8 @@ void main() {
         price: r'$101-200',
         rating: 42,
         imageUrl: 'https://example.com/ramen.jpg',
+        lat: 22.2988,
+        lng: 114.1722,
         distance: const DistanceResult(850),
       ),
     ];
@@ -30,6 +32,8 @@ void main() {
     expect(loaded.first.id, 12345);
     expect(loaded.first.name, 'Test Ramen');
     expect(loaded.first.tags, ['Japanese', 'Ramen']);
+    expect(loaded.first.lat, 22.2988);
+    expect(loaded.first.lng, 114.1722);
     expect(loaded.first.distance?.meters, 850);
 
     await BookmarkCache.clear();

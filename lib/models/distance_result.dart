@@ -1,8 +1,13 @@
 class DistanceResult {
   final double meters;
-  const DistanceResult(this.meters);
+  final bool isEstimate;
 
-  String get pretty =>
-      meters < 1000 ? '${meters.round()} m'
-                    : '${(meters / 1000).toStringAsFixed(1)} km';
+  const DistanceResult(this.meters, {this.isEstimate = false});
+
+  String get pretty {
+    final formatted = meters < 1000
+        ? '${meters.round()} m'
+        : '${(meters / 1000).toStringAsFixed(1)} km';
+    return isEstimate ? '~$formatted' : formatted;
+  }
 }
