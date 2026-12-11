@@ -104,6 +104,13 @@ BookmarkHtml? _bookmarkFromListCell(Element cell) {
 
   final rating = _listCellRating(cell);
 
+  final lat = double.tryParse(
+    cell.attributes['data-lat'] ?? cell.attributes['data-latitude'] ?? '',
+  );
+  final lng = double.tryParse(
+    cell.attributes['data-lng'] ?? cell.attributes['data-longitude'] ?? '',
+  );
+
   return BookmarkHtml(
     id: id,
     name: name,
@@ -111,6 +118,8 @@ BookmarkHtml? _bookmarkFromListCell(Element cell) {
     tags: tags,
     price: price,
     rating: rating,
+    lat: lat,
+    lng: lng,
     imageUrl: _listCellImage(cell),
   );
 }
