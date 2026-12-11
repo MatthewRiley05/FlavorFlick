@@ -286,135 +286,30 @@ class _SwipeScreenState extends State<SwipeScreen> {
     if (_isLoading) {
       body = const Center(child: CircularProgressIndicator());
     } else if (_allBookmarks.isEmpty) {
-      body = Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Connect your OpenRice account to load your saved restaurants.',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: _openOpenRiceLogin,
-                icon: const Icon(Icons.login_rounded),
-                label: const Text('Connect OpenRice'),
-              ),
-            ],
-          ),
+      body = _StatusCard(
+        icon: Icons.bookmarks_outlined,
+        title: 'No bookmarks yet',
+        subtitle:
+            'Connect your OpenRice account to load your saved restaurants.',
+        action: FilledButton.icon(
+          onPressed: _openOpenRiceLogin,
+          icon: const Icon(Icons.login_rounded),
+          label: const Text('Connect OpenRice'),
         ),
       );
     } else if (_bookmarks.isEmpty) {
-      final colors = Theme.of(context).colorScheme;
-      final textTheme = Theme.of(context).textTheme;
-      body = Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Card(
-            elevation: 0,
-            color: colors.surfaceContainerLow,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(28),
-              side: BorderSide(
-                color: colors.outlineVariant.withValues(alpha: 0.5),
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      color: colors.secondaryContainer,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Icon(
-                      Icons.no_meals_rounded,
-                      size: 32,
-                      color: colors.onSecondaryContainer,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No restaurants found',
-                    style: textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Try loosening your distance or cuisine filter in the top-left, or pull down to refresh.',
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+      body = const _StatusCard(
+        icon: Icons.no_meals_rounded,
+        title: 'No restaurants found',
+        subtitle:
+            'Try loosening your distance or cuisine filter in the top-left, or pull down to refresh.',
+        useSecondaryTone: true,
       );
     } else if (_deckExhausted) {
-      final colors = Theme.of(context).colorScheme;
-      final textTheme = Theme.of(context).textTheme;
-      body = Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Card(
-            elevation: 0,
-            color: colors.surfaceContainerLow,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(28),
-              side: BorderSide(
-                color: colors.outlineVariant.withValues(alpha: 0.5),
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      color: colors.primaryContainer,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Icon(
-                      Icons.restaurant_menu_rounded,
-                      size: 32,
-                      color: colors.onPrimaryContainer,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'All caught up!',
-                    style: textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Pull down to refresh your location and reset the deck.',
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+      body = const _StatusCard(
+        icon: Icons.restaurant_menu_rounded,
+        title: 'All caught up!',
+        subtitle: 'Pull down to refresh your location and reset the deck.',
       );
     } else {
       final colors = Theme.of(context).colorScheme;
@@ -538,6 +433,86 @@ class _SwipeScreenState extends State<SwipeScreen> {
                   ],
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusCard extends StatelessWidget {
+  const _StatusCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.useSecondaryTone = false,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool useSecondaryTone;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final badgeBg =
+        useSecondaryTone ? colors.secondaryContainer : colors.primaryContainer;
+    final badgeFg = useSecondaryTone
+        ? colors.onSecondaryContainer
+        : colors.onPrimaryContainer;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Card(
+          elevation: 0,
+          color: colors.surfaceContainerLow,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+            side: BorderSide(
+              color: colors.outlineVariant.withValues(alpha: 0.5),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: badgeBg,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Icon(icon, size: 32, color: badgeFg),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  title,
+                  style: textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  subtitle,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                if (action != null) ...[
+                  const SizedBox(height: 20),
+                  action!,
+                ],
+              ],
             ),
           ),
         ),
