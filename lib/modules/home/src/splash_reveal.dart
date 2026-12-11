@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-/// Reveals [child] with a center-out circular expansion and subtle zoom-in
-/// when the app first launches, creating a smooth handoff from the system
-/// splash screen.
+/// Reveals [child] on app launch with a byair-style icon zoom-through:
+/// the centered FlavorFlick logo expands outward while fading away, revealing
+/// the home screen emerging from the center.
 class SplashReveal extends StatefulWidget {
   const SplashReveal({
     super.key,
     required this.child,
-    this.duration = const Duration(milliseconds: 460),
+    this.duration = const Duration(milliseconds: 620),
   });
 
   final Widget child;
@@ -19,8 +19,6 @@ class SplashReveal extends StatefulWidget {
 
 class _SplashRevealState extends State<SplashReveal>
     with SingleTickerProviderStateMixin {
-  static const Curve _emphasizedDecelerate = Cubic(0.05, 0.7, 0.1, 1.0);
-
   late final AnimationController _controller;
   bool _done = false;
 
@@ -51,50 +49,68 @@ class _SplashRevealState extends State<SplashReveal>
 
     final backdropColor = Theme.of(context).scaffoldBackgroundColor;
 
-    return ColoredBox(
-      color: backdropColor,
-      child: AnimatedBuilder(
-        animation: _controller,
-        child: widget.child,
-        builder: (context, child) {
-          final t = _emphasizedDecelerate.transform(_controller.value);
-          final opacity = const Interval(
-            0.0,
-            0.4,
-            curve: Curves.easeOut,
-          ).transform(t);
-          final scale = 0.90 + 0.10 * t;
+    return AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (context, child) {
+        final raw = _controller.value;
 
-          return ClipPath(
-            clipper: _CircleRevealClipper(progress: t),
-            child: Opacity(
-              opacity: opacity.clamp(0.0, 1.0),
+        // Hold briefly (0..0.14) so the centered icon registers, then expand.
+        final expandT = const Interval(
+          0.14,
+          1.0,
+          curve: Cubic(0.32, 0.0, 0.15, 1.0),
+        ).transform(raw);
+
+        // Logo zooms out toward the viewer (1x -> 8x) and fades out.
+        final logoScale = 1.0 + 7.0 * Curves.easeInCubic.transform(expandT);
+        final logoOpacity =
+            1.0 - const Interval(0.30, 0.90, curve: Curves.easeOut).transform(expandT);
+
+        // Backdrop clears slightly ahead of the logo finishing.
+        final backdropOpacity =
+            1.0 - const Interval(0.20, 0.85, curve: Curves.easeOut).transform(expandT);
+
+        // Home screen scales up gently from center as it is revealed.
+        final contentScale = 0.92 + 0.08 * Curves.easeOutCubic.transform(expandT);
+        final contentOpacity =
+            const Interval(0.10, 0.75, curve: Curves.easeOut).transform(expandT);
+
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            ColoredBox(color: backdropColor),
+            Opacity(
+              opacity: contentOpacity.clamp(0.0, 1.0),
               child: Transform.scale(
-                scale: scale,
+                scale: contentScale,
                 child: child,
               ),
             ),
-          );
-        },
-      ),
+            IgnorePointer(
+              child: Opacity(
+                opacity: backdropOpacity.clamp(0.0, 1.0),
+                child: ColoredBox(color: backdropColor),
+              ),
+            ),
+            IgnorePointer(
+              child: Center(
+                child: Opacity(
+                  opacity: logoOpacity.clamp(0.0, 1.0),
+                  child: Transform.scale(
+                    scale: logoScale,
+                    child: Image.asset(
+                      'assets/icon/FlavorFlick_Foreground.png',
+                      width: 128,
+                      height: 128,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
-  }
-}
-
-class _CircleRevealClipper extends CustomClipper<Path> {
-  const _CircleRevealClipper({required this.progress});
-
-  final double progress;
-
-  @override
-  Path getClip(Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = center.distance * progress;
-    return Path()..addOval(Rect.fromCircle(center: center, radius: radius));
-  }
-
-  @override
-  bool shouldReclip(covariant _CircleRevealClipper oldClipper) {
-    return oldClipper.progress != progress;
   }
 }
