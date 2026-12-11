@@ -1,8 +1,10 @@
 import 'package:flavor_flick/models/bookmark_filter.dart';
 import 'package:flavor_flick/modules/home/src/animated_brand_title.dart';
 import 'package:flavor_flick/modules/home/src/filter_sheet.dart';
+import 'package:flavor_flick/modules/home/src/shared_axis_indexed_stack.dart';
 import 'package:flavor_flick/modules/settings/src/screens/settings_screen.dart';
 import 'package:flavor_flick/modules/swipe/src/screens/swipe_screen.dart';
+import 'package:flavor_flick/services/haptics.dart';
 import 'package:flavor_flick/services/pref_keys.dart';
 import 'package:flavor_flick/services/prefs_helper.dart';
 import 'package:flutter/material.dart';
@@ -40,9 +42,27 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _onItemTapped(int index) {
+    if (index == _selectedIndex) return;
+    AppHaptics.tick();
     setState(() {
       _selectedIndex = index;
     });
+  }
+
+  Widget _appBarActionSwitcher({required Widget child}) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.8, end: 1.0).animate(animation),
+          child: child,
+        ),
+      ),
+      child: child,
+    );
   }
 
   void _onBookmarksSynced() {
@@ -91,25 +111,32 @@ class _HomeScreenState extends State<HomeScreen> {
       },
       child: Scaffold(
       appBar: AppBar(
-        leading: _selectedIndex == 0
-            ? IconButton(
-                tooltip: 'Filter',
-                onPressed: _openFilterSheet,
-                icon: Badge(
-                  isLabelVisible: _filter.isActive,
-                  child: const Icon(Icons.tune_rounded),
-                ),
-              )
-            : null,
+        leading: _appBarActionSwitcher(
+          child: _selectedIndex == 0
+              ? IconButton(
+                  key: const ValueKey('filter-btn'),
+                  tooltip: 'Filter',
+                  onPressed: _openFilterSheet,
+                  icon: Badge(
+                    isLabelVisible: _filter.isActive,
+                    child: const Icon(Icons.tune_rounded),
+                  ),
+                )
+              : const SizedBox.shrink(key: ValueKey('no-filter-btn')),
+        ),
         title: AnimatedBrandTitle(pulseTrigger: _brandPulseCount),
         centerTitle: true,
         actions: [
-          if (_selectedIndex == 0)
-            IconButton(
-              icon: const Icon(Icons.replay_rounded),
-              tooltip: 'Undo',
-              onPressed: _cardController.undo,
-            ),
+          _appBarActionSwitcher(
+            child: _selectedIndex == 0
+                ? IconButton(
+                    key: const ValueKey('undo-btn'),
+                    icon: const Icon(Icons.replay_rounded),
+                    tooltip: 'Undo',
+                    onPressed: _cardController.undo,
+                  )
+                : const SizedBox.shrink(key: ValueKey('no-undo-btn')),
+          ),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -132,7 +159,7 @@ class _HomeScreenState extends State<HomeScreen> {
         selectedIndex: _selectedIndex,
         onDestinationSelected: _onItemTapped,
       ),
-      body: IndexedStack(index: _selectedIndex, children: _screens),
+      body: SharedAxisIndexedStack(index: _selectedIndex, children: _screens),
     ),
     );
   }
