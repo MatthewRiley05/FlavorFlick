@@ -1,6 +1,7 @@
 import 'package:flavor_flick/modules/settings/src/appearance_settings.dart';
 import 'package:flavor_flick/modules/settings/src/bookmark_settings.dart';
 import 'package:flavor_flick/modules/settings/src/map_settings.dart';
+import 'package:flavor_flick/modules/settings/src/route_limit_settings.dart';
 import 'package:flutter/material.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -20,6 +21,7 @@ class SettingsScreen extends StatelessWidget {
         child: Column(
           children: [
             BookmarkSettings(onBookmarksSynced: onBookmarksSynced),
+            const RouteLimitSettings(),
             AppearanceSettings(),
             MapSettings(onSearchTypeChanged: onSearchTypeChanged),
           ],
