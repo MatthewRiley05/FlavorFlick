@@ -8,7 +8,7 @@ FlavorFlick is a personal Flutter app that helps you decide where to eat by turn
 - 🍜 **Swipe to Decide** - Swipe right (`LET'S GO`) to open in Google Maps, left (`SKIP`) to pass, or tap **Undo** to bring back the last card
 - 📍 **Distance Sorting & Pull-to-Refresh** - Sorts restaurants by real walking distance via Google Routes API; pull down anytime to recalculate distances from your current GPS and reset the deck
 - 🎛️ **Quick Filters** - Filter by max distance (`500 m`, `1 km`, `2 km`), cuisine tags, or toggle **Shuffle order**
-- 🎴 **Material 3 Expressive UI** - Hero photo cards with ratings, full addresses, cuisine tags, price range, deck counter pill, and an animated **FlavorFlick** header
+- 🎴 **Material UI** - Hero photo cards with ratings, full addresses, cuisine tags, price range, deck counter pill, and an animated **FlavorFlick** header
 - 📳 **Tactile Haptics** - Threshold ticks while dragging, distinct skip/confirm/undo feedback tuned for linear actuators
 - 🌙 **Theme Support** - System, Light, and Dark modes
 
