@@ -8,7 +8,7 @@ class SharedAxisIndexedStack extends StatefulWidget {
     super.key,
     required this.index,
     required this.children,
-    this.duration = const Duration(milliseconds: 260),
+    this.duration = const Duration(milliseconds: 360),
   });
 
   final int index;
@@ -21,7 +21,7 @@ class SharedAxisIndexedStack extends StatefulWidget {
 
 class _SharedAxisIndexedStackState extends State<SharedAxisIndexedStack>
     with SingleTickerProviderStateMixin {
-  static const Curve _emphasizedDecelerate = Cubic(0.05, 0.7, 0.1, 1.0);
+  static const Curve _emphasizedDecelerate = Cubic(0.22, 1.0, 0.36, 1.0);
 
   late final AnimationController _controller;
   late int _currentIndex;

@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// Navigation icon that snaps with a crisp micro-animation (pop and/or
-/// rotation) and transitions from outlined to filled when selected.
+/// Navigation icon that animates smoothly (gentle pop and/or rotation) and
+/// crossfades from outlined to filled when selected.
 class AnimatedNavIcon extends StatefulWidget {
   const AnimatedNavIcon({
     super.key,
@@ -24,7 +24,7 @@ class AnimatedNavIcon extends StatefulWidget {
 
 class _AnimatedNavIconState extends State<AnimatedNavIcon>
     with SingleTickerProviderStateMixin {
-  static const Curve _snappyCurve = Cubic(0.2, 0.9, 0.3, 1.0);
+  static const Curve _smoothEase = Cubic(0.22, 1.0, 0.36, 1.0);
 
   late final AnimationController _controller;
 
@@ -33,7 +33,8 @@ class _AnimatedNavIconState extends State<AnimatedNavIcon>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 220),
+      duration: const Duration(milliseconds: 380),
+      reverseDuration: const Duration(milliseconds: 320),
       value: widget.selected ? 1.0 : 0.0,
     );
   }
@@ -61,8 +62,9 @@ class _AnimatedNavIconState extends State<AnimatedNavIcon>
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
-        final t = _snappyCurve.transform(_controller.value);
-        final pop = 1.0 + 0.12 * math.sin(math.pi * _controller.value);
+        final t = _smoothEase.transform(_controller.value);
+        final pop =
+            1.0 + 0.12 * math.sin(math.pi * Curves.easeInOut.transform(_controller.value));
         final turns = widget.turnsOnSelect * t;
 
         return Transform.rotate(
@@ -70,7 +72,9 @@ class _AnimatedNavIconState extends State<AnimatedNavIcon>
           child: Transform.scale(
             scale: pop,
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 120),
+              duration: const Duration(milliseconds: 220),
+              switchInCurve: Curves.easeOut,
+              switchOutCurve: Curves.easeIn,
               child: Icon(
                 widget.selected ? widget.filledIcon : widget.outlinedIcon,
                 key: ValueKey(widget.selected),
