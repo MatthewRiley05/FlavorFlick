@@ -81,7 +81,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: _selectedIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _selectedIndex != 0) {
+          setState(() => _selectedIndex = 0);
+        }
+      },
+      child: Scaffold(
       appBar: AppBar(
         leading: _selectedIndex == 0
             ? IconButton(
@@ -125,6 +132,7 @@ class _HomeScreenState extends State<HomeScreen> {
         onDestinationSelected: _onItemTapped,
       ),
       body: IndexedStack(index: _selectedIndex, children: _screens),
+    ),
     );
   }
 }

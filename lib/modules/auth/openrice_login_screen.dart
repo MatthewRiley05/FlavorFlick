@@ -34,6 +34,7 @@ class _OpenRiceLoginScreenState extends State<OpenRiceLoginScreen> {
   bool _isImporting = false;
   bool _isDesktopMode = false;
   bool _showGoogleAuthWarning = false;
+  bool _canGoBack = false;
 
   @override
   void initState() {
@@ -55,9 +56,13 @@ class _OpenRiceLoginScreenState extends State<OpenRiceLoginScreen> {
               _showGoogleAuthWarning = isGoogleAuth;
             });
           },
-          onPageFinished: (_) {
+          onPageFinished: (_) async {
             if (!mounted) return;
             _probeBookmarkCount();
+            final canGoBack = await _controller.canGoBack();
+            if (mounted && canGoBack != _canGoBack) {
+              setState(() => _canGoBack = canGoBack);
+            }
           },
         ),
       )
@@ -155,7 +160,17 @@ class _OpenRiceLoginScreenState extends State<OpenRiceLoginScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Scaffold(
+    return PopScope(
+      canPop: !_canGoBack,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (await _controller.canGoBack()) {
+          await _controller.goBack();
+          final stillCanGoBack = await _controller.canGoBack();
+          if (mounted) setState(() => _canGoBack = stillCanGoBack);
+        }
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('Connect OpenRice'),
         actions: [
@@ -249,6 +264,7 @@ class _OpenRiceLoginScreenState extends State<OpenRiceLoginScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }
