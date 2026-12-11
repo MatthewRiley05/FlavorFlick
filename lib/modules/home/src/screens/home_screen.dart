@@ -3,6 +3,8 @@ import 'package:flavor_flick/modules/home/src/animated_brand_title.dart';
 import 'package:flavor_flick/modules/home/src/filter_sheet.dart';
 import 'package:flavor_flick/modules/settings/src/screens/settings_screen.dart';
 import 'package:flavor_flick/modules/swipe/src/screens/swipe_screen.dart';
+import 'package:flavor_flick/services/pref_keys.dart';
+import 'package:flavor_flick/services/prefs_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_card_swiper/flutter_card_swiper.dart';
 
@@ -25,6 +27,10 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _cardController = CardSwiperController();
+    final savedType = PrefService.instance.getString(PrefKey.searchType);
+    if (savedType != null && savedType.isNotEmpty) {
+      _searchType = savedType;
+    }
   }
 
   @override

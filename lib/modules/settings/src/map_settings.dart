@@ -1,4 +1,4 @@
-import 'package:flavor_flick/modules/settings/src/search_type_dialog.dart';
+import 'package:flavor_flick/modules/settings/src/radio_picker_dialog.dart';
 import 'package:flavor_flick/services/pref_keys.dart';
 import 'package:flavor_flick/services/prefs_helper.dart';
 import 'package:flutter/material.dart';
@@ -18,63 +18,42 @@ class _MapSettingsState extends State<MapSettings> {
   @override
   void initState() {
     super.initState();
-    _loadSearchType();
-  }
-
-  void _loadSearchType() {
     final savedType = PrefService.instance.getString(PrefKey.searchType);
     if (savedType != null && savedType.isNotEmpty) {
-      setState(() {
-        _selectedSearchType = savedType;
-      });
+      _selectedSearchType = savedType;
     }
   }
 
-  Future<void> _saveSearchType(String searchType) async {
-    await PrefService.instance.setString(PrefKey.searchType, searchType);
-    widget.onSearchTypeChanged(searchType);
+  Future<void> _showSearchTypeDialog() async {
+    final result = await showRadioPickerDialog<String>(
+      context,
+      title: 'Search Type',
+      current: _selectedSearchType,
+      options: const [
+        ('Directions', 'Directions'),
+        ('Search', 'Search'),
+      ],
+    );
+
+    if (result != null && result != _selectedSearchType) {
+      await PrefService.instance.setString(PrefKey.searchType, result);
+      widget.onSearchTypeChanged(result);
+      if (mounted) setState(() => _selectedSearchType = result);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      spacing: 16,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Column(
-          children: [
-            ListTile(
-              leading: Icon(
-                Icons.map_rounded,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              title: const Text('Search Type'),
-              subtitle: Text(_selectedSearchType),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 0,
-              ),
-              onTap: () => _showSearchTypeDialog(),
-            ),
-          ],
-        ),
-      ],
+    return ListTile(
+      leading: Icon(
+        Icons.map_rounded,
+        color: Theme.of(context).colorScheme.primary,
+      ),
+      title: const Text('Search Type'),
+      subtitle: Text(_selectedSearchType),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      onTap: _showSearchTypeDialog,
     );
-  }
-
-  Future<void> _showSearchTypeDialog() async {
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) =>
-          SearchTypeDialog(currentSelection: _selectedSearchType),
-    );
-
-    if (result != null) {
-      setState(() {
-        _selectedSearchType = result;
-      });
-      await _saveSearchType(result);
-    }
   }
 }
