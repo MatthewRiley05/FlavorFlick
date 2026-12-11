@@ -76,13 +76,20 @@ class _SwipeScreenState extends State<SwipeScreen> {
   Future<void> _initAndFetch() async {
     final cached = BookmarkCache.load();
     if (cached.isNotEmpty) {
-      await _populateDistancesAndShow(cached, persistDistances: true);
+      await _recalculateDistances(cached);
       return;
     }
 
     if (mounted) {
       setState(() => _isLoading = false);
     }
+  }
+
+  Future<void> _recalculateDistances(List<BookmarkHtml> bookmarks) async {
+    for (final b in bookmarks) {
+      b.distance = null;
+    }
+    await _populateDistancesAndShow(bookmarks, persistDistances: true);
   }
 
   Future<void> _populateDistancesAndShow(
@@ -144,10 +151,6 @@ class _SwipeScreenState extends State<SwipeScreen> {
     final cached = BookmarkCache.load();
     if (cached.isEmpty) return;
 
-    for (final b in cached) {
-      b.distance = null;
-    }
-
     setState(() {
       _deckExhausted = false;
       _wasPastThreshold = false;
@@ -155,7 +158,7 @@ class _SwipeScreenState extends State<SwipeScreen> {
       _deckVersion++;
     });
 
-    await _populateDistancesAndShow(cached, persistDistances: true);
+    await _recalculateDistances(cached);
   }
 
   Future<void> _openOpenRiceLogin() async {
