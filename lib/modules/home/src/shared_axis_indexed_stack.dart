@@ -8,7 +8,7 @@ class SharedAxisIndexedStack extends StatefulWidget {
     super.key,
     required this.index,
     required this.children,
-    this.duration = const Duration(milliseconds: 320),
+    this.duration = const Duration(milliseconds: 260),
   });
 
   final int index;
