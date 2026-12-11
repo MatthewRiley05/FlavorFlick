@@ -24,18 +24,22 @@ class _RouteLimitSettingsState extends State<RouteLimitSettings> {
         RouteLimitSettings.defaultLimit;
   }
 
-  String _labelFor(int value) =>
+  String _optionLabel(int value) =>
       value == 0 ? 'All restaurants' : 'Top $value closest';
+
+  String _subtitleFor(int value) => value == 0
+      ? 'All restaurants use Google Routes'
+      : 'Top $value use Google Routes · others use ~estimates';
 
   Future<void> _pickLimit() async {
     final chosen = await showRadioPickerDialog<int>(
       context,
-      title: 'Walking Route Limit',
+      title: 'Exact Route Limit',
       current: _limit,
       description:
-          'Exact walking routes are fetched for the closest restaurants first; others use straight-line estimates.',
+          'All cards still appear in your deck. This only limits how many closest restaurants call Google Routes API; the rest use free straight-line (~) estimates.',
       options: RouteLimitSettings.options
-          .map((opt) => (opt, _labelFor(opt)))
+          .map((opt) => (opt, _optionLabel(opt)))
           .toList(),
     );
 
@@ -52,8 +56,8 @@ class _RouteLimitSettingsState extends State<RouteLimitSettings> {
         Icons.route_rounded,
         color: Theme.of(context).colorScheme.primary,
       ),
-      title: const Text('Walking Route Limit'),
-      subtitle: Text(_labelFor(_limit)),
+      title: const Text('Exact Route Limit'),
+      subtitle: Text(_subtitleFor(_limit)),
       trailing: const Icon(Icons.chevron_right_rounded),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       onTap: _pickLimit,
