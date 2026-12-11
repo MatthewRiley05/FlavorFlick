@@ -38,6 +38,7 @@ class SwipeScreen extends StatefulWidget {
 
 class _SwipeScreenState extends State<SwipeScreen> {
   bool _isLoading = true;
+  bool _isRefreshingRoutes = false;
   bool _deckExhausted = false;
   bool _wasPastThreshold = false;
   int _currentIndex = 0;
@@ -80,14 +81,52 @@ class _SwipeScreenState extends State<SwipeScreen> {
 
   Future<void> _initAndFetch() async {
     final cached = BookmarkCache.load();
-    if (cached.isNotEmpty) {
-      await _recalculateDistances(cached);
+    if (cached.isEmpty) {
+      if (mounted) setState(() => _isLoading = false);
       return;
     }
 
-    if (mounted) {
-      setState(() => _isLoading = false);
+    // Show cached cards immediately (pre-sorted with last-known GPS if ready),
+    // then refresh exact distances in the background.
+    final quickPos = await _userLocation.lastKnown();
+    if (quickPos != null) {
+      for (final b in cached) {
+        if (b.hasCoordinates) {
+          b.distance = DistanceResult(
+            haversineMeters(
+              quickPos.latitude,
+              quickPos.longitude,
+              b.lat!,
+              b.lng!,
+            ),
+            isEstimate: true,
+          );
+        }
+      }
+      _sortByDistance(cached);
     }
+
+    if (!mounted) return;
+    setState(() {
+      _allBookmarks = cached;
+      _bookmarks = widget.filter.apply(cached);
+      _isLoading = false;
+      _isRefreshingRoutes = true;
+    });
+
+    await _recalculateDistances(cached);
+    if (mounted) {
+      setState(() => _isRefreshingRoutes = false);
+    }
+  }
+
+  void _sortByDistance(List<BookmarkHtml> bookmarks) {
+    bookmarks.sort((a, b) {
+      if (a.distance == null && b.distance == null) return 0;
+      if (a.distance == null) return 1;
+      if (b.distance == null) return -1;
+      return a.distance!.meters.compareTo(b.distance!.meters);
+    });
   }
 
   Future<void> _recalculateDistances(List<BookmarkHtml> bookmarks) async {
@@ -168,18 +207,15 @@ class _SwipeScreenState extends State<SwipeScreen> {
       }
     }
 
-    bookmarks.sort((a, b) {
-      if (a.distance == null && b.distance == null) return 0;
-      if (a.distance == null) return 1;
-      if (b.distance == null) return -1;
-
-      return a.distance!.meters.compareTo(b.distance!.meters);
-    });
+    _sortByDistance(bookmarks);
 
     if (!mounted) return;
     setState(() {
       _allBookmarks = bookmarks;
-      _bookmarks = widget.filter.apply(bookmarks);
+      // Avoid resetting the deck if the user has already started swiping.
+      if (_currentIndex == 0 && !_deckExhausted) {
+        _bookmarks = widget.filter.apply(bookmarks);
+      }
       _isLoading = false;
     });
   }
@@ -492,7 +528,16 @@ class _SwipeScreenState extends State<SwipeScreen> {
             onRefresh: _refreshDistancesAndReset,
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
-              child: SizedBox(height: constraints.maxHeight, child: body),
+              child: SizedBox(
+                height: constraints.maxHeight,
+                child: Column(
+                  children: [
+                    if (_isRefreshingRoutes)
+                      const LinearProgressIndicator(minHeight: 2),
+                    Expanded(child: body),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
