@@ -1,10 +1,15 @@
 // lib/screens/swipe_screen.dart
 import 'package:flavor_flick/models/bookmark_filter.dart';
 import 'package:flavor_flick/models/bookmark_model.dart';
+import 'package:flavor_flick/models/distance_result.dart';
 import 'package:flavor_flick/modules/auth/openrice_login_screen.dart';
+import 'package:flavor_flick/modules/settings/src/route_limit_settings.dart';
 import 'package:flavor_flick/services/bookmark_cache.dart';
+import 'package:flavor_flick/services/geo_utils.dart';
 import 'package:flavor_flick/services/haptics.dart';
 import 'package:flavor_flick/services/location_service.dart';
+import 'package:flavor_flick/services/pref_keys.dart';
+import 'package:flavor_flick/services/prefs_helper.dart';
 import 'package:flavor_flick/services/routes_service.dart';
 import 'package:flavor_flick/modules/swipe/src/card_container.dart';
 import 'package:flutter/foundation.dart';
@@ -20,12 +25,14 @@ class SwipeScreen extends StatefulWidget {
     this.filter = const BookmarkFilter(),
     this.controller,
     this.onRefreshTriggered,
+    this.onClearFilters,
   });
 
   final String searchType;
   final BookmarkFilter filter;
   final CardSwiperController? controller;
   final VoidCallback? onRefreshTriggered;
+  final VoidCallback? onClearFilters;
 
   @override
   State<SwipeScreen> createState() => _SwipeScreenState();
@@ -33,6 +40,7 @@ class SwipeScreen extends StatefulWidget {
 
 class _SwipeScreenState extends State<SwipeScreen> {
   bool _isLoading = true;
+  bool _isRefreshingRoutes = false;
   bool _deckExhausted = false;
   bool _wasPastThreshold = false;
   int _currentIndex = 0;
@@ -75,14 +83,52 @@ class _SwipeScreenState extends State<SwipeScreen> {
 
   Future<void> _initAndFetch() async {
     final cached = BookmarkCache.load();
-    if (cached.isNotEmpty) {
-      await _recalculateDistances(cached);
+    if (cached.isEmpty) {
+      if (mounted) setState(() => _isLoading = false);
       return;
     }
 
-    if (mounted) {
-      setState(() => _isLoading = false);
+    // Show cached cards immediately (pre-sorted with last-known GPS if ready),
+    // then refresh exact distances in the background.
+    final quickPos = await _userLocation.lastKnown();
+    if (quickPos != null) {
+      for (final b in cached) {
+        if (b.hasCoordinates) {
+          b.distance = DistanceResult(
+            haversineMeters(
+              quickPos.latitude,
+              quickPos.longitude,
+              b.lat!,
+              b.lng!,
+            ),
+            isEstimate: true,
+          );
+        }
+      }
+      _sortByDistance(cached);
     }
+
+    if (!mounted) return;
+    setState(() {
+      _allBookmarks = cached;
+      _bookmarks = widget.filter.apply(cached);
+      _isLoading = false;
+      _isRefreshingRoutes = true;
+    });
+
+    await _recalculateDistances(cached);
+    if (mounted) {
+      setState(() => _isRefreshingRoutes = false);
+    }
+  }
+
+  void _sortByDistance(List<BookmarkHtml> bookmarks) {
+    bookmarks.sort((a, b) {
+      if (a.distance == null && b.distance == null) return 0;
+      if (a.distance == null) return 1;
+      if (b.distance == null) return -1;
+      return a.distance!.meters.compareTo(b.distance!.meters);
+    });
   }
 
   Future<void> _recalculateDistances(List<BookmarkHtml> bookmarks) async {
@@ -100,9 +146,37 @@ class _SwipeScreenState extends State<SwipeScreen> {
     if (needsDistance.isNotEmpty) {
       final pos = await _userLocation.current();
       if (pos != null) {
+        // Compute instant straight-line estimates for any cached coordinates.
+        for (final b in needsDistance) {
+          if (b.hasCoordinates) {
+            final meters = haversineMeters(
+              pos.latitude,
+              pos.longitude,
+              b.lat!,
+              b.lng!,
+            );
+            b.distance = DistanceResult(meters, isEstimate: true);
+          }
+        }
+
+        final withCoords = needsDistance.where((b) => b.hasCoordinates).toList()
+          ..sort((a, b) => a.distance!.meters.compareTo(b.distance!.meters));
+        final missingCoords =
+            needsDistance.where((b) => !b.hasCoordinates).toList();
+
+        final limit =
+            PrefService.instance.getInt(PrefKey.routeLimit) ??
+            RouteLimitSettings.defaultLimit;
+        final topNearest = limit == 0
+            ? withCoords
+            : withCoords.take(limit).toList();
+
+        // Geocode any uncached restaurants once + fetch exact routes for top N.
+        final toLookup = [...missingCoords, ...topNearest];
+
         const int batchSize = 5;
-        for (int i = 0; i < needsDistance.length; i += batchSize) {
-          final batch = needsDistance.skip(i).take(batchSize).toList();
+        for (int i = 0; i < toLookup.length; i += batchSize) {
+          final batch = toLookup.skip(i).take(batchSize).toList();
           await Future.wait(
             batch.map((b) async {
               try {
@@ -110,13 +184,19 @@ class _SwipeScreenState extends State<SwipeScreen> {
                   b.name,
                   b.address,
                 ].where((s) => s.trim().isNotEmpty).join(', ');
-                final distanceResult = await _routes.distance(
+                final result = await _routes.lookup(
                   originLat: pos.latitude,
                   originLng: pos.longitude,
                   destinationAddress: destination,
+                  destinationLat: b.lat,
+                  destinationLng: b.lng,
                 );
-                b.distance = distanceResult;
-                debugPrint('Distance to ${b.name}: ${distanceResult?.pretty}');
+                if (result != null) {
+                  b.distance = result.distance;
+                  b.lat ??= result.lat;
+                  b.lng ??= result.lng;
+                }
+                debugPrint('Distance to ${b.name}: ${b.distance?.pretty}');
               } catch (e) {
                 debugPrint('Failed to get distance for ${b.name}: $e');
               }
@@ -129,18 +209,15 @@ class _SwipeScreenState extends State<SwipeScreen> {
       }
     }
 
-    bookmarks.sort((a, b) {
-      if (a.distance == null && b.distance == null) return 0;
-      if (a.distance == null) return 1;
-      if (b.distance == null) return -1;
-
-      return a.distance!.meters.compareTo(b.distance!.meters);
-    });
+    _sortByDistance(bookmarks);
 
     if (!mounted) return;
     setState(() {
       _allBookmarks = bookmarks;
-      _bookmarks = widget.filter.apply(bookmarks);
+      // Avoid resetting the deck if the user has already started swiping.
+      if (_currentIndex == 0 && !_deckExhausted) {
+        _bookmarks = widget.filter.apply(bookmarks);
+      }
       _isLoading = false;
     });
   }
@@ -204,6 +281,111 @@ class _SwipeScreenState extends State<SwipeScreen> {
     }
   }
 
+  Future<void> _openInOpenRice(BookmarkHtml bookmark) async {
+    final uri = Uri.parse(
+      'https://www.openrice.com/en/hongkong/r-p-r${bookmark.id}',
+    );
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open OpenRice')),
+      );
+    }
+  }
+
+  void _showRestaurantDetails(BookmarkHtml bookmark) {
+    AppHaptics.tick();
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (context) {
+        final theme = Theme.of(context);
+        final colors = theme.colorScheme;
+        final textTheme = theme.textTheme;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                bookmark.name,
+                style: textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (bookmark.address.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.place_outlined,
+                      size: 18,
+                      color: colors.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        bookmark.address,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              if (bookmark.tags.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: bookmark.tags
+                      .map(
+                        (tag) => Chip(
+                          label: Text(tag),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      )
+                      .toList(),
+                ),
+              ],
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        _openInOpenRice(bookmark);
+                      },
+                      icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                      label: const Text('OpenRice'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        _openInGoogleMaps(bookmark);
+                      },
+                      icon: const Icon(Icons.directions_rounded, size: 18),
+                      label: const Text('Google Maps'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     Widget body;
@@ -211,135 +393,40 @@ class _SwipeScreenState extends State<SwipeScreen> {
     if (_isLoading) {
       body = const Center(child: CircularProgressIndicator());
     } else if (_allBookmarks.isEmpty) {
-      body = Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Connect your OpenRice account to load your saved restaurants.',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: _openOpenRiceLogin,
-                icon: const Icon(Icons.login_rounded),
-                label: const Text('Connect OpenRice'),
-              ),
-            ],
-          ),
+      body = _StatusCard(
+        icon: Icons.bookmarks_outlined,
+        title: 'No bookmarks yet',
+        subtitle:
+            'Connect your OpenRice account to load your saved restaurants.',
+        action: FilledButton.icon(
+          onPressed: _openOpenRiceLogin,
+          icon: const Icon(Icons.login_rounded),
+          label: const Text('Connect OpenRice'),
         ),
       );
     } else if (_bookmarks.isEmpty) {
-      final colors = Theme.of(context).colorScheme;
-      final textTheme = Theme.of(context).textTheme;
-      body = Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Card(
-            elevation: 0,
-            color: colors.surfaceContainerLow,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(28),
-              side: BorderSide(
-                color: colors.outlineVariant.withValues(alpha: 0.5),
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      color: colors.secondaryContainer,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Icon(
-                      Icons.no_meals_rounded,
-                      size: 32,
-                      color: colors.onSecondaryContainer,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No restaurants found',
-                    style: textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Try loosening your distance or cuisine filter in the top-left, or pull down to refresh.',
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+      body = _StatusCard(
+        icon: Icons.no_meals_rounded,
+        title: 'No restaurants found',
+        subtitle:
+            'Try loosening your distance or cuisine filter, or pull down to refresh.',
+        useSecondaryTone: true,
+        action: widget.filter.isActive && widget.onClearFilters != null
+            ? FilledButton.tonalIcon(
+                onPressed: () {
+                  AppHaptics.tick();
+                  widget.onClearFilters!();
+                },
+                icon: const Icon(Icons.filter_alt_off_rounded),
+                label: const Text('Clear Filters'),
+              )
+            : null,
       );
     } else if (_deckExhausted) {
-      final colors = Theme.of(context).colorScheme;
-      final textTheme = Theme.of(context).textTheme;
-      body = Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Card(
-            elevation: 0,
-            color: colors.surfaceContainerLow,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(28),
-              side: BorderSide(
-                color: colors.outlineVariant.withValues(alpha: 0.5),
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      color: colors.primaryContainer,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Icon(
-                      Icons.restaurant_menu_rounded,
-                      size: 32,
-                      color: colors.onPrimaryContainer,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'All caught up!',
-                    style: textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Pull down to refresh your location and reset the deck.',
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+      body = const _StatusCard(
+        icon: Icons.restaurant_menu_rounded,
+        title: 'All caught up!',
+        subtitle: 'Pull down to refresh your location and reset the deck.',
       );
     } else {
       final colors = Theme.of(context).colorScheme;
@@ -438,6 +525,7 @@ class _SwipeScreenState extends State<SwipeScreen> {
                 return CardContainer(
                   bookmark: _bookmarks[index],
                   swipeProgress: (percentThresholdX / 100).clamp(-1.0, 1.0),
+                  onTap: () => _showRestaurantDetails(_bookmarks[index]),
                 );
               },
             ),
@@ -453,7 +541,96 @@ class _SwipeScreenState extends State<SwipeScreen> {
             onRefresh: _refreshDistancesAndReset,
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
-              child: SizedBox(height: constraints.maxHeight, child: body),
+              child: SizedBox(
+                height: constraints.maxHeight,
+                child: Column(
+                  children: [
+                    if (_isRefreshingRoutes)
+                      const LinearProgressIndicator(minHeight: 2),
+                    Expanded(child: body),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusCard extends StatelessWidget {
+  const _StatusCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.useSecondaryTone = false,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool useSecondaryTone;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final badgeBg =
+        useSecondaryTone ? colors.secondaryContainer : colors.primaryContainer;
+    final badgeFg = useSecondaryTone
+        ? colors.onSecondaryContainer
+        : colors.onPrimaryContainer;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Card(
+          elevation: 0,
+          color: colors.surfaceContainerLow,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+            side: BorderSide(
+              color: colors.outlineVariant.withValues(alpha: 0.5),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: badgeBg,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Icon(icon, size: 32, color: badgeFg),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  title,
+                  style: textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  subtitle,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                if (action != null) ...[
+                  const SizedBox(height: 20),
+                  action!,
+                ],
+              ],
             ),
           ),
         ),

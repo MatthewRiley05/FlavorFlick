@@ -1,20 +1,21 @@
 import 'dart:math';
 
 import 'package:flavor_flick/models/bookmark_model.dart';
+import 'package:flutter/foundation.dart';
 
 class BookmarkFilter {
   const BookmarkFilter({
     this.maxDistanceMeters,
-    this.tag,
+    this.tags = const {},
     this.shuffle = false,
   });
 
   final double? maxDistanceMeters;
-  final String? tag;
+  final Set<String> tags;
   final bool shuffle;
 
   bool get isActive =>
-      maxDistanceMeters != null || tag != null || shuffle;
+      maxDistanceMeters != null || tags.isNotEmpty || shuffle;
 
   List<BookmarkHtml> apply(List<BookmarkHtml> source, {Random? random}) {
     final filtered = source.where((b) {
@@ -23,7 +24,7 @@ class BookmarkFilter {
           return false;
         }
       }
-      if (tag != null && !b.tags.contains(tag)) {
+      if (tags.isNotEmpty && !b.tags.any(tags.contains)) {
         return false;
       }
       return true;
@@ -40,9 +41,10 @@ class BookmarkFilter {
       identical(this, other) ||
       other is BookmarkFilter &&
           maxDistanceMeters == other.maxDistanceMeters &&
-          tag == other.tag &&
+          setEquals(tags, other.tags) &&
           shuffle == other.shuffle;
 
   @override
-  int get hashCode => Object.hash(maxDistanceMeters, tag, shuffle);
+  int get hashCode =>
+      Object.hash(maxDistanceMeters, Object.hashAllUnordered(tags), shuffle);
 }

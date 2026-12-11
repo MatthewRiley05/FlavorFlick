@@ -1,4 +1,5 @@
 import 'package:flavor_flick/models/bookmark_filter.dart';
+import 'package:flavor_flick/models/bookmark_model.dart';
 import 'package:flavor_flick/services/bookmark_cache.dart';
 import 'package:flavor_flick/services/haptics.dart';
 import 'package:flutter/material.dart';
@@ -33,25 +34,34 @@ class _FilterSheetState extends State<_FilterSheet> {
   ];
 
   late double? _maxDistanceMeters;
-  late String? _tag;
+  late Set<String> _selectedTags;
   late bool _shuffle;
+  late final List<BookmarkHtml> _cached;
   late final List<String> _availableTags;
 
   @override
   void initState() {
     super.initState();
     _maxDistanceMeters = widget.initial.maxDistanceMeters;
-    _tag = widget.initial.tag;
+    _selectedTags = Set<String>.from(widget.initial.tags);
     _shuffle = widget.initial.shuffle;
+    _cached = BookmarkCache.load();
     _availableTags =
-        BookmarkCache.load().expand((b) => b.tags).toSet().toList()..sort();
+        _cached.expand((b) => b.tags).toSet().toList()..sort();
   }
+
+  BookmarkFilter get _draft => BookmarkFilter(
+    maxDistanceMeters: _maxDistanceMeters,
+    tags: Set.unmodifiable(_selectedTags),
+    shuffle: _shuffle,
+  );
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final textTheme = theme.textTheme;
+    final matchCount = _draft.apply(_cached).length;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -69,8 +79,10 @@ class _FilterSheetState extends State<_FilterSheet> {
               ),
               const Spacer(),
               TextButton(
-                onPressed: () =>
-                    Navigator.of(context).pop(const BookmarkFilter()),
+                onPressed: () {
+                  AppHaptics.tick();
+                  Navigator.of(context).pop(const BookmarkFilter());
+                },
                 child: const Text('Reset'),
               ),
             ],
@@ -110,14 +122,21 @@ class _FilterSheetState extends State<_FilterSheet> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: _availableTags.map((t) {
+                  final selected = _selectedTags.contains(t);
                   return Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: FilterChip(
                       label: Text(t),
-                      selected: _tag == t,
-                      onSelected: (selected) {
+                      selected: selected,
+                      onSelected: (isSelected) {
                         AppHaptics.tick();
-                        setState(() => _tag = selected ? t : null);
+                        setState(() {
+                          if (isSelected) {
+                            _selectedTags.add(t);
+                          } else {
+                            _selectedTags.remove(t);
+                          }
+                        });
                       },
                     ),
                   );
@@ -139,15 +158,13 @@ class _FilterSheetState extends State<_FilterSheet> {
           FilledButton(
             onPressed: () {
               AppHaptics.impact();
-              Navigator.of(context).pop(
-                BookmarkFilter(
-                  maxDistanceMeters: _maxDistanceMeters,
-                  tag: _tag,
-                  shuffle: _shuffle,
-                ),
-              );
+              Navigator.of(context).pop(_draft);
             },
-            child: const Text('Apply'),
+            child: Text(
+              matchCount == 0
+                  ? 'No matches'
+                  : 'Show $matchCount ${matchCount == 1 ? 'place' : 'places'}',
+            ),
           ),
         ],
       ),

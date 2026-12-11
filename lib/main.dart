@@ -44,7 +44,7 @@ class FlavorFlickApp extends StatelessWidget {
         pageTransitionsTheme: defaultPageTransitionsTheme,
       ),
       themeMode: themeMode,
-      home: HomeScreen(),
+      home: const HomeScreen(),
     );
   }
 }

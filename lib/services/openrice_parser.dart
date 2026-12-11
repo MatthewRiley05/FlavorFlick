@@ -2,23 +2,16 @@ import 'package:flavor_flick/models/bookmark_model.dart';
 import 'package:html/parser.dart' as html;
 import 'package:html/dom.dart';
 
-/// Parses the restaurant list from an OpenRice page.
-///
-/// Supports the current saved-list layout (`/<lang>/user/<id>/saved` and
-/// `/<lang>/me/saved`, both desktop and mobile `.poi-list-cell` variants) as
-/// well as the legacy desktop bookmark page (`bookmarkrestaurant.htm?userid=...`).
+/// Parses the restaurant list from an OpenRice `/me/saved` page
+/// (supporting both desktop and mobile `.poi-list-cell` variants).
 List<BookmarkHtml> parseBookmarks(String rawHtml) {
   final doc = html.parse(rawHtml);
 
-  final cells = doc.querySelectorAll('.poi-list-cell');
-  if (cells.isNotEmpty) {
-    return cells
-        .map(_bookmarkFromListCell)
-        .whereType<BookmarkHtml>()
-        .toList();
-  }
-
-  return doc.querySelectorAll('div.poi').map(_bookmarkFromPoi).toList();
+  return doc
+      .querySelectorAll('.poi-list-cell')
+      .map(_bookmarkFromListCell)
+      .whereType<BookmarkHtml>()
+      .toList();
 }
 
 String _clean(String? value) =>
@@ -104,6 +97,13 @@ BookmarkHtml? _bookmarkFromListCell(Element cell) {
 
   final rating = _listCellRating(cell);
 
+  final lat = double.tryParse(
+    cell.attributes['data-lat'] ?? cell.attributes['data-latitude'] ?? '',
+  );
+  final lng = double.tryParse(
+    cell.attributes['data-lng'] ?? cell.attributes['data-longitude'] ?? '',
+  );
+
   return BookmarkHtml(
     id: id,
     name: name,
@@ -111,6 +111,8 @@ BookmarkHtml? _bookmarkFromListCell(Element cell) {
     tags: tags,
     price: price,
     rating: rating,
+    lat: lat,
+    lng: lng,
     imageUrl: _listCellImage(cell),
   );
 }
@@ -177,64 +179,4 @@ String _listCellImage(Element cell) {
       cell.querySelector('img');
   final src = img?.attributes['src'] ?? img?.attributes['data-src'] ?? '';
   return src.startsWith('//') ? 'https:$src' : src;
-}
-
-// ---------------------------------------------------------------------------
-// Legacy layout: bookmarkrestaurant.htm?userid=...
-// ---------------------------------------------------------------------------
-
-Element _firstOrEmpty(Element? parent, String sel) =>
-    parent?.querySelector(sel) ?? Element.tag('span');
-
-BookmarkHtml _bookmarkFromPoi(Element poi) {
-  final info = poi.querySelector('.info')!;
-
-  final street = _firstOrEmpty(
-    info,
-    '.content > div',
-  ).text.replaceAll('\u00A0', ' ').trim();
-  final district = _firstOrEmpty(info, '.content a.main_color2').text.trim();
-
-  final address = [street, district].where((s) => s.isNotEmpty).join(', ');
-
-  final tags = info
-      .querySelectorAll('.sprite-global-icon4 ~ .content a')
-      .map((a) => a.text.trim())
-      .toList();
-
-  final price = _firstOrEmpty(
-    info,
-    '.sprite-global-icon6 ~ .content',
-  ).text.trim();
-
-  double rating = 0;
-  final ratingDiv = poi.querySelector('.reviewScore > .FL.txt_bold.ML5');
-
-  if (ratingDiv != null) {
-    final txt = ratingDiv.text.replaceAll(RegExp(r'[^\d.]'), '').trim();
-    rating = double.tryParse(txt) ?? 0;
-  }
-
-  String imageUrl = '';
-  final imgStyle =
-      poi.querySelector('.doorPhoto img')?.attributes['style'] ?? '';
-
-  final match = RegExp(
-    r'background-image:\s*url\(([^)]+)\)',
-  ).firstMatch(imgStyle);
-
-  if (match != null) {
-    imageUrl = match.group(1)!;
-    if (imageUrl.startsWith('//')) imageUrl = 'https:$imageUrl';
-  }
-
-  return BookmarkHtml(
-    id: int.parse(poi.attributes['data-poiid']!),
-    name: _firstOrEmpty(poi, '.title a').text.trim(),
-    address: address,
-    tags: tags,
-    price: price,
-    rating: rating,
-    imageUrl: imageUrl,
-  );
 }
