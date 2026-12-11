@@ -1,5 +1,4 @@
 import 'package:flavor_flick/modules/home/src/screens/home_screen.dart';
-import 'package:flavor_flick/modules/home/src/splash_reveal.dart';
 import 'package:flavor_flick/services/prefs_helper.dart';
 import 'package:flavor_flick/services/theme_notifier.dart';
 import 'package:flutter/material.dart';
@@ -45,7 +44,7 @@ class FlavorFlickApp extends StatelessWidget {
         pageTransitionsTheme: defaultPageTransitionsTheme,
       ),
       themeMode: themeMode,
-      home: const SplashReveal(child: HomeScreen()),
+      home: const HomeScreen(),
     );
   }
 }
