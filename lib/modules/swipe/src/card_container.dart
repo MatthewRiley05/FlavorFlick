@@ -8,12 +8,14 @@ class CardContainer extends StatelessWidget {
     super.key,
     required this.bookmark,
     this.swipeProgress = 0,
+    this.onTap,
   });
 
   final BookmarkHtml bookmark;
 
   /// Horizontal drag progress in `[-1.0, 1.0]` (negative = left, positive = right).
   final double swipeProgress;
+  final VoidCallback? onTap;
 
   String get _formattedRating {
     final r = bookmark.rating;
@@ -37,8 +39,11 @@ class CardContainer extends StatelessWidget {
         side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.5)),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(28),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
             flex: 5,
@@ -226,6 +231,7 @@ class CardContainer extends StatelessWidget {
           ),
         ],
       ),
+      ),
     );
   }
 }
@@ -251,6 +257,30 @@ class _HeroImage extends StatelessWidget {
     return Image.network(
       imageUrl,
       fit: BoxFit.cover,
+      frameBuilder: (_, child, frame, wasSynchronouslyLoaded) {
+        if (wasSynchronouslyLoaded) return child;
+        return AnimatedOpacity(
+          opacity: frame == null ? 0 : 1,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+          child: child,
+        );
+      },
+      loadingBuilder: (_, child, loadingProgress) {
+        if (loadingProgress == null) return child;
+        return ColoredBox(
+          color: colors.surfaceContainerHighest,
+          child: Center(
+            child: CircularProgressIndicator(
+              strokeWidth: 2.5,
+              value: loadingProgress.expectedTotalBytes != null
+                  ? loadingProgress.cumulativeBytesLoaded /
+                        loadingProgress.expectedTotalBytes!
+                  : null,
+            ),
+          ),
+        );
+      },
       errorBuilder: (_, _, _) => ColoredBox(
         color: colors.surfaceContainerHighest,
         child: Icon(
