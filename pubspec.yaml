@@ -36,7 +36,6 @@ dependencies:
   geolocator: ^14.0.1
   html: ^0.15.6
   shared_preferences: ^2.5.3
-  permission_handler: ^13.1.1
   flutter_dotenv: ^6.0.2
   url_launcher: ^6.3.2
   provider: ^6.1.5
