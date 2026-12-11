@@ -99,10 +99,14 @@ class _SwipeScreenState extends State<SwipeScreen> {
           await Future.wait(
             batch.map((b) async {
               try {
+                final destination = [
+                  b.name,
+                  b.address,
+                ].where((s) => s.trim().isNotEmpty).join(', ');
                 final distanceResult = await _routes.distance(
                   originLat: pos.latitude,
                   originLng: pos.longitude,
-                  destinationAddress: b.address,
+                  destinationAddress: destination,
                 );
                 b.distance = distanceResult;
                 debugPrint('Distance to ${b.name}: ${distanceResult?.pretty}');

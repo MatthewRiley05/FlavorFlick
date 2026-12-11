@@ -43,7 +43,8 @@ BookmarkHtml? _bookmarkFromListCell(Element cell) {
       cell.querySelector('.poi-list-cell-mobile-right-top-info-section') ??
       cell.querySelector('.poi-list-cell-right-top-info-section');
 
-  // The street address is an unclassed div directly after the title block.
+  // The street address is an unclassed div directly after the title block,
+  // or an explicit address element on newer mobile layouts.
   var street = '';
   if (info != null) {
     for (final child in info.children) {
@@ -59,6 +60,13 @@ BookmarkHtml? _bookmarkFromListCell(Element cell) {
         break;
       }
     }
+  }
+  if (street.isEmpty) {
+    street = _clean(
+      (cell.querySelector('.poi-list-cell-address') ??
+              cell.querySelector('[class*="address"]'))
+          ?.text,
+    );
   }
 
   // The line-info row holds the district, cuisine(s) and price range.
